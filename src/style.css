@@ -1,0 +1,3827 @@
+/* <Chart /> — all layout is CSS so the chart is responsive with no JS. */
+
+.lm-chart {
+    /* Typography defaults: the Helvetica Neue stack
+       on a 1rem base, with every text size in em so the whole chart scales
+       from --lm-chart-font-size (title 1.2em bold, labels 0.8em, data
+       labels 0.7em bold). */
+    /* Per-element typography: --lm-chart-<el>-size|color|family|weight|style
+       for <el> = title, subtitle, legend, legendtitle, xtitle, ytitle,
+       y2title, x2title, xlabels, ylabels, y2labels, x2labels (physical
+       axes: x bottom, y left, y2 right, x2 top; y2/x2 fall back to y/x). Unset = the defaults below.
+       The title/subtitle/legend/xaxis/yaxis/y2axis props write them here. */
+    --lm-chart-font: 'Helvetica Neue', Helvetica, Arial, sans-serif;
+    --lm-chart-font-size: 1rem;
+    /* Framing colours read the shared template tokens but KEEP their
+       original value as the fallback, so the chart looks identical with no
+       global stylesheet and only re-themes (incl. dark mode) when one is
+       present. The fallbacks are the framing values: #333333
+       labels/axis, #666666 secondary text, #e6e6e6 gridlines. The tooltip
+       pill stays dark on purpose (it's a good look). */
+    --lm-chart-grid: var(--lm-border-color-light, #e6e6e6);
+    --lm-chart-axis: var(--lm-text-color, #333333);
+    --lm-chart-baseline: var(--lm-border-color-highlight, #333333);
+    --lm-chart-text: var(--lm-text-color, #333333);
+    --lm-chart-muted: var(--lm-font-grayout, #666666);
+    --lm-chart-title: var(--lm-text-color, #333333);
+    --lm-chart-tip-bg: #1f2329;
+    --lm-chart-tip-text: #ffffff;
+    --lm-chart-link: var(--lm-main-color, #3b82f6);
+    /* surface colour used for separators / floating label backings */
+    --lm-chart-surface: var(--lm-background-color, #ffffff);
+    --lm-chart-up: #16a34a;
+    --lm-chart-down: #dc2626;
+    --lm-chart-total: #6b7280; /* waterfall total bars */
+    /* plot gutters: room for the y ticks on the left, breathing room on
+       the right (right spacing) so the last column doesn't sit
+       flush against the container edge */
+    --lm-chart-gutter: 44px;
+    --lm-chart-pad-r: 10px;
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    width: 100%;
+    box-sizing: border-box;
+    font-family: var(--lm-chart-font);
+    font-size: var(--lm-chart-font-size);
+    color: var(--lm-chart-text);
+}
+
+/* nothing of the drawing passes the chart's sides: a value label centred on
+   the last of many thin columns is cut at the edge, not laid over what is
+   beside the chart. (The tooltip is not in here: it may pass them.) */
+.lm-chart-content {
+    overflow-x: clip;
+}
+
+.lm-chart-header {
+    margin: 0 0 22px; /* breathing room before the plot */
+    text-align: center;
+}
+
+/* the chart is a flex column: the title moves after the plot by order */
+.lm-chart-header[data-position='bottom'] {
+    order: 1;
+    margin: 12px 0 0;
+}
+
+.lm-chart-legend-title {
+    flex-basis: 100%;
+    text-align: center;
+    font-size: var(--lm-chart-legendtitle-size, 0.8em);
+    font-weight: var(--lm-chart-legendtitle-weight, bold);
+    color: var(--lm-chart-legendtitle-color, var(--lm-chart-muted));
+    font-family: var(--lm-chart-legendtitle-family, inherit);
+    font-style: var(--lm-chart-legendtitle-style, normal);
+}
+
+.lm-chart-title {
+    font-size: var(--lm-chart-title-size, 1.2em);
+    font-weight: var(--lm-chart-title-weight, bold);
+    color: var(--lm-chart-title-color, var(--lm-chart-title));
+    font-family: var(--lm-chart-title-family, inherit);
+    font-style: var(--lm-chart-title-style, normal);
+}
+
+.lm-chart-subtitle {
+    font-size: var(--lm-chart-subtitle-size, 0.8em);
+    color: var(--lm-chart-subtitle-color, var(--lm-chart-muted));
+    font-family: var(--lm-chart-subtitle-family, inherit);
+    font-style: var(--lm-chart-subtitle-style, normal);
+    font-weight: var(--lm-chart-subtitle-weight, normal);
+    margin-top: 3px;
+}
+
+/* ---- layout regions (legend placement) ---- */
+
+.lm-chart-content {
+    flex: 1;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+}
+
+.lm-chart-content[data-legend='left'],
+.lm-chart-content[data-legend='right'] {
+    flex-direction: row;
+    align-items: stretch;
+}
+
+.lm-chart-core {
+    flex: 1;
+    min-width: 0;
+    min-height: 0;
+    display: flex;
+}
+
+.lm-chart-plotblock {
+    flex: 1;
+    min-width: 0;
+    min-height: 0;
+    width: 100%;
+    display: flex;
+    flex-direction: column;
+}
+
+/* ytitle (left, rotated) + the plot column */
+.lm-chart-area {
+    flex: 1;
+    min-height: 0;
+    display: flex;
+}
+
+.lm-chart-plotcol {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    /* the top tick label is centred on the plot's top edge: half of it
+       needs room above, or a clipping container cuts it */
+    padding-top: 0.5em;
+    box-sizing: border-box;
+}
+
+.lm-chart-ytitle {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    writing-mode: vertical-rl;
+    transform: rotate(180deg);
+    font-size: var(--lm-chart-ytitle-size, 0.8em);
+    color: var(--lm-chart-ytitle-color, var(--lm-chart-muted));
+    font-family: var(--lm-chart-ytitle-family, inherit);
+    font-style: var(--lm-chart-ytitle-style, normal);
+    font-weight: var(--lm-chart-ytitle-weight, normal);
+    padding: 0 2px 18px 0;
+}
+
+.lm-chart-xtitle {
+    text-align: center;
+    font-size: var(--lm-chart-xtitle-size, 0.8em);
+    color: var(--lm-chart-xtitle-color, var(--lm-chart-muted));
+    font-family: var(--lm-chart-xtitle-family, inherit);
+    font-style: var(--lm-chart-xtitle-style, normal);
+    font-weight: var(--lm-chart-xtitle-weight, normal);
+    margin-top: 4px;
+    padding-left: var(--lm-chart-gutter);
+}
+
+/* ---- plot area (bar / stacked bar) ---- */
+
+.lm-chart-plot {
+    position: relative;
+    flex: 1;
+    min-height: 0;
+    /* left: room for the y-axis tick labels; right: spacing */
+    padding: 0 var(--lm-chart-pad-r) 0 var(--lm-chart-gutter);
+}
+
+/* no category row under the plot (xaxis.labels: false): the bottom tick
+   label is centred on the plot's bottom edge and needs its lower half */
+.lm-chart-plotcol > .lm-chart-plot:last-child {
+    margin-bottom: 0.5em;
+}
+
+/* horizontal gridlines + tick labels, behind the bars */
+.lm-chart-grid {
+    position: absolute;
+    inset: 0 var(--lm-chart-pad-r) 0 var(--lm-chart-gutter);
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    pointer-events: none;
+}
+
+.lm-chart-gridline {
+    position: relative;
+    /* per-axis grid (yaxis.grid): --lm-chart-ygrid-width|style|color */
+    border-top: var(--lm-chart-ygrid-width, 1px) var(--lm-chart-ygrid-style, solid) var(--lm-chart-ygrid-color, var(--lm-chart-grid));
+    height: 0;
+}
+
+/* the zero baseline is emphasized when the data crosses it (and keeps
+   its own look whatever the grid style) */
+.lm-chart-gridline[data-zero='true'] {
+    border-top: 1px solid var(--lm-chart-baseline);
+}
+
+/* gridlines off: hide the lines but keep the ticks + the zero baseline;
+   yaxis.grid.show: true brings them back (--lm-chart-ygrid-forced) */
+.lm-chart-grid[data-off='true'] .lm-chart-gridline:not([data-zero='true']) {
+    border-top-color: var(--lm-chart-ygrid-forced, transparent);
+}
+
+/* secondary (right) axis: tick labels only, aligned to the primary gridlines */
+.lm-chart-plot[data-right='true'] {
+    padding-right: var(--lm-chart-gutter-r, 40px);
+}
+
+.lm-chart-grid-right {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    right: 0;
+    width: calc(var(--lm-chart-gutter-r, 40px) - 2px);
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    pointer-events: none;
+}
+
+.lm-chart-gridline-r {
+    position: relative;
+    height: 0;
+}
+
+.lm-chart-tick-r {
+    position: absolute;
+    left: 8px;
+    top: -0.6em;
+    line-height: 1.2;
+    font-size: var(--lm-chart-y2labels-size, var(--lm-chart-ylabels-size, 0.8em));
+    color: var(--lm-chart-y2labels-color, var(--lm-chart-ylabels-color, var(--lm-chart-axis)));
+    font-family: var(--lm-chart-y2labels-family, var(--lm-chart-ylabels-family, inherit));
+    font-style: var(--lm-chart-y2labels-style, var(--lm-chart-ylabels-style, normal));
+    font-weight: var(--lm-chart-y2labels-weight, var(--lm-chart-ylabels-weight, normal));
+    white-space: nowrap;
+}
+
+/* right-axis title mirrors the left one on the other side */
+.lm-chart-y2title {
+    padding: 0 0 18px 2px;
+    font-size: var(--lm-chart-y2title-size, var(--lm-chart-ytitle-size, 0.8em));
+    color: var(--lm-chart-y2title-color, var(--lm-chart-ytitle-color, var(--lm-chart-muted)));
+    font-family: var(--lm-chart-y2title-family, var(--lm-chart-ytitle-family, inherit));
+    font-style: var(--lm-chart-y2title-style, var(--lm-chart-ytitle-style, normal));
+    font-weight: var(--lm-chart-y2title-weight, var(--lm-chart-ytitle-weight, normal));
+    transform: rotate(0deg);
+    writing-mode: vertical-rl;
+}
+
+.lm-chart-tick {
+    position: absolute;
+    left: -8px;
+    top: -0.6em;
+    /* as tall as its digits: centred on its gridline, half above and half below */
+    line-height: 1.2;
+    transform: translateX(-100%);
+    font-size: var(--lm-chart-ylabels-size, 0.8em);
+    color: var(--lm-chart-ylabels-color, var(--lm-chart-axis));
+    font-family: var(--lm-chart-ylabels-family, inherit);
+    font-style: var(--lm-chart-ylabels-style, normal);
+    font-weight: var(--lm-chart-ylabels-weight, normal);
+    white-space: nowrap;
+}
+
+/* the columns sit on top of the grid, sharing its box */
+.lm-chart-cols {
+    position: relative;
+    display: flex;
+    align-items: stretch;
+    height: 100%;
+}
+
+.lm-chart-col {
+    position: relative;
+    flex: 1 1 0;
+    min-width: 0;
+    height: 100%;
+}
+
+/* crosshair: highlight the hovered column band (shared tooltip) */
+.lm-chart-band {
+    position: absolute;
+    inset: 0;
+    background: rgba(99, 110, 130, 0.08);
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.1s ease;
+}
+
+.lm-chart-band[data-on='true'] {
+    opacity: 1;
+}
+
+/* keyboard-focused column: a stronger tint than plain hover */
+.lm-chart-band[data-kb='true'] {
+    background: rgba(99, 110, 130, 0.16);
+    box-shadow: inset 0 0 0 1px rgba(99, 110, 130, 0.35);
+}
+
+/* the plot is focusable for keyboard nav; show a clear focus ring */
+.lm-chart-cols:focus {
+    outline: none;
+}
+
+.lm-chart-cols:focus-visible {
+    outline: 2px solid var(--lm-border-outline, #2563eb);
+    outline-offset: 2px;
+    border-radius: var(--lm-radius, 6px);
+}
+
+/* radial/flow plots share the same roving keyboard model: the container
+   (outside the aria-hidden svg) is the focusable element */
+.lm-chart-pie-area:focus,
+.lm-chart-flow:focus {
+    outline: none;
+}
+
+.lm-chart-pie-area:focus-visible,
+.lm-chart-flow:focus-visible {
+    outline: 2px solid var(--lm-border-outline, #2563eb);
+    outline-offset: 2px;
+    border-radius: var(--lm-radius, 6px);
+}
+
+/* keyboard-active mark inside a radial/flow plot (fill-based shapes get a
+   contrasting stroke; stroke-drawn arcs get a glow instead) */
+.lm-chart-slice[data-kb='true'],
+.lm-chart-sankey-link[data-kb='true'],
+.lm-chart-chord-link[data-kb='true'] {
+    stroke: var(--lm-border-outline, #2563eb);
+    stroke-width: 1.5;
+}
+
+.lm-chart-radial[data-kb='true'],
+.lm-chart-radial-arc[data-kb='true'],
+.lm-chart-arc-link[data-kb='true'] {
+    filter: drop-shadow(0 0 2px var(--lm-border-outline, #2563eb));
+}
+
+/* inline tooltip anchored to the keyboard-focused column */
+.lm-chart-kbtip {
+    position: absolute;
+    top: 6px;
+    transform: translateX(-50%);
+    z-index: 5;
+    pointer-events: none;
+    background: var(--lm-chart-tip-bg, #2b2f36);
+    color: var(--lm-chart-tip-text, #fff);
+    border-radius: var(--lm-radius, 6px);
+    padding: 5px 8px;
+    font-size: 11px;
+    line-height: 1.5;
+    white-space: nowrap;
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.18);
+}
+
+.lm-chart-kbtip-title {
+    font-weight: 600;
+    margin-bottom: 2px;
+}
+
+/* line/area: a thin vertical crosshair at the column centre, not a band */
+.lm-chart-band[data-line='true'] {
+    left: 50%;
+    right: auto;
+    width: 0;
+    border-left: 1px dashed rgba(99, 110, 130, 0.45);
+    background: none;
+}
+
+/* the per-column plot box; bars are absolutely positioned from a baseline.
+   The 20% side padding is the group padding (0.2): the group of
+   bars occupies the middle 60% of the category slot. */
+.lm-chart-stack {
+    position: relative;
+    height: 100%;
+    display: flex;
+    justify-content: center;
+    gap: 3px;
+    padding: 0 20%;
+    box-sizing: border-box;
+}
+
+/* stacked: one slot (bars centred + absolute within); dual-axis stacked bars
+   keep flex so left-axis and right-axis stacks sit side by side */
+.lm-chart-stack[data-stacked='true']:not([data-dual='true']) {
+    display: block;
+}
+
+/* grouped: one slot per series, sharing the width */
+.lm-chart-barslot {
+    position: relative;
+    flex: 1 1 0;
+    min-width: 2px;
+    height: 100%;
+}
+
+.lm-chart-bar {
+    /* 10% each side of the slot = the point padding (0.1); with the
+       stack's 20% group padding a single series bar is 48% of its category */
+    position: absolute;
+    left: 10%;
+    right: 10%;
+    min-height: 1px;
+    border-radius: 4px 4px 0 0;
+    transition: height 0.35s ease, bottom 0.35s ease, filter 0.12s ease, opacity 0.12s ease;
+    cursor: default;
+    /* center an inside (stacked) label; outside labels are absolute anyway */
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    overflow: visible;
+}
+
+/* bars below the zero baseline round the other way */
+.lm-chart-bar[data-neg='true'] {
+    border-radius: 0 0 3px 3px;
+}
+
+.lm-chart-stack[data-stacked='true'] .lm-chart-bar {
+    left: 10%;
+    right: 10%;
+    max-width: 56px;
+    margin: 0 auto;
+    border-radius: 0;
+    overflow: hidden;
+}
+
+.lm-chart-bar:hover {
+    filter: brightness(1.08);
+}
+
+/* dimmed when another series is highlighted via the legend */
+.lm-chart-bar[data-dim='true'] {
+    opacity: 0.25;
+}
+
+/* grouped bar labels sit just outside the bar (above positives, below negatives);
+   Data-label type: 0.7em bold in the label colour */
+.lm-chart-value {
+    position: absolute;
+    left: -12px;
+    right: -12px;
+    text-align: center;
+    font-size: var(--lm-chart-values-size, 0.7em);
+    font-weight: var(--lm-chart-values-weight, bold);
+    color: var(--lm-chart-values-color, var(--lm-chart-text));
+    font-family: var(--lm-chart-values-family, inherit);
+    font-style: var(--lm-chart-values-style, normal);
+    pointer-events: none;
+}
+
+/* a label that would be written over another one (index.ts: declutter) */
+.lm-chart [data-crowded='true'] {
+    visibility: hidden;
+}
+
+/* stacktotals: the sum of a stack, just past its end */
+.lm-chart-stacktotal {
+    position: absolute;
+    left: 0;
+    right: 0;
+    margin-bottom: 3px;
+    text-align: center;
+    font-size: var(--lm-chart-values-size, 0.7em);
+    font-weight: bold;
+    color: var(--lm-chart-values-color, var(--lm-chart-text));
+    font-family: var(--lm-chart-values-family, inherit);
+    white-space: nowrap;
+    pointer-events: none;
+}
+
+.lm-chart-stacktotal[data-orient='h'] {
+    left: auto;
+    right: auto;
+    top: 50%;
+    transform: translateY(-50%);
+    margin: 0 0 0 4px;
+}
+
+.lm-chart-barslot .lm-chart-value {
+    bottom: 100%;
+    margin-bottom: 3px;
+}
+
+.lm-chart-barslot .lm-chart-bar[data-neg='true'] .lm-chart-value {
+    bottom: auto;
+    top: 100%;
+    margin-top: 3px;
+}
+
+/* combo (bars + line overlay): bar labels paint above the line with a halo
+   in the surface colour */
+.lm-chart-cols[data-overlay='true'] .lm-chart-barslot .lm-chart-value {
+    z-index: 1;
+    text-shadow: 0 0 3px var(--lm-chart-label-halo, var(--lm-chart-surface, #ffffff)),
+        0 0 3px var(--lm-chart-label-halo, var(--lm-chart-surface, #ffffff)),
+        0 0 2px var(--lm-chart-label-halo, var(--lm-chart-surface, #ffffff));
+}
+
+/* stacked labels live centred inside the segment */
+.lm-chart-stack[data-stacked='true'] .lm-chart-bar .lm-chart-value {
+    position: static;
+    margin: 0;
+    color: #fff;
+    font-weight: var(--lm-chart-values-weight, bold);
+    line-height: 1;
+    text-shadow: 0 1px 2px rgba(0, 0, 0, 0.3);
+    white-space: nowrap;
+}
+
+/* category labels: a row below the plot, aligned to the columns
+   (same left gutter + gap as .lm-chart-cols) */
+.lm-chart-xaxis {
+    flex: 0 0 auto;
+    display: flex;
+    padding-left: var(--lm-chart-gutter);
+    padding-right: var(--lm-chart-pad-r);
+    margin-top: 6px;
+}
+
+/* secondary (right) axis: the plot widens its right gutter (40px, or --lm-chart-gutter-r) for the
+   tick labels — the category/time row below must mirror it, or the label
+   slots run wider than the column slots and drift right (pareto, combo) */
+.lm-chart-plot[data-right='true'] + .lm-chart-xaxis {
+    padding-right: var(--lm-chart-gutter-r, 40px);
+}
+
+.lm-chart-plot[data-right='true'] + .lm-chart-xtime {
+    margin-right: var(--lm-chart-gutter-r, 40px);
+}
+
+.lm-chart-cat {
+    flex: 1 1 0;
+    min-width: 0;
+    text-align: center;
+}
+
+.lm-chart-cat-label {
+    font-size: var(--lm-chart-xlabels-size, 0.8em);
+    color: var(--lm-chart-xlabels-color, var(--lm-chart-axis));
+    font-family: var(--lm-chart-xlabels-family, inherit);
+    font-style: var(--lm-chart-xlabels-style, normal);
+    font-weight: var(--lm-chart-xlabels-weight, normal);
+}
+
+/* unrotated: clip + ellipsis when a label is too wide */
+.lm-chart-xaxis:not([data-rotate='true']) .lm-chart-cat {
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+/* wide columns (bars()): a long label wraps on its spaces, two lines at
+   most, the rest cut with an ellipsis */
+.lm-chart-xaxis[data-wrap='true'] .lm-chart-cat {
+    white-space: normal;
+    padding: 0 2px;
+    /* the lines of one label sit close (the page's own line height would
+       spread them apart) */
+    line-height: 1.15;
+}
+
+.lm-chart-xaxis[data-wrap='true'] .lm-chart-cat-label {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    line-clamp: 2;
+    overflow: hidden;
+    line-height: 1.2;
+}
+
+/* labelarea: a share of the WHOLE chart (title and legend included), so
+   the chart is the container its units (cqw / cqh) are read against */
+.lm-chart[data-labelarea='true'] {
+    container-type: size;
+}
+
+.lm-chart-plotcol > .lm-chart-xaxis[data-area='true'] {
+    flex: 0 0 var(--lm-xarea);
+    margin-top: 0;
+    padding-top: 6px;
+    box-sizing: border-box;
+    overflow: hidden;
+}
+
+/* xaxis.labelmode 'wrap': as many lines as the label needs */
+/* wrapped labels take what they need, up to most of the column: the plot
+   keeps the rest (an explicit label area decides for itself) */
+.lm-chart-xaxis[data-wrap='all']:not([data-area='true']),
+.lm-chart-xaxis[data-stagger='true']:not([data-area='true']) {
+    max-height: 45%;
+    overflow: hidden;
+}
+
+.lm-chart-xaxis[data-wrap='all'] .lm-chart-cat {
+    white-space: normal;
+    overflow-wrap: break-word;
+    padding: 0 2px;
+    line-height: 1.15;
+}
+
+/* (a block: its lines are spaced by ITS font, not by the larger font of the row it sits in) */
+.lm-chart-xaxis[data-wrap='all'] .lm-chart-cat-label {
+    display: block;
+    line-height: 1.2;
+}
+
+/* a forced flat label shown whole: it may run over its neighbours */
+.lm-chart-xaxis[data-loose='true']:not([data-rotate='true']) .lm-chart-cat {
+    overflow: visible;
+    text-overflow: clip;
+}
+
+.lm-chart-xaxis[data-loose='true']:not([data-rotate='true']) .lm-chart-cat-label {
+    display: inline-block;
+    margin: 0 -100px;
+}
+
+/* xaxis.labelmode 'staggered': every other label one line lower, each with
+   the room of two columns */
+.lm-chart-xaxis[data-stagger='true'] .lm-chart-cat {
+    overflow: visible;
+}
+
+.lm-chart-xaxis[data-stagger='true'] .lm-chart-cat:nth-child(even) {
+    padding-top: 1.3em;
+}
+
+.lm-chart-xaxis[data-stagger='true']:not([data-loose='true']) .lm-chart-cat-label {
+    display: block;
+    width: 200%;
+    margin-left: -50%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+/* headerrow: a figure per category above its column, in the columns' box
+   (same gutters), with its title on a line of its own */
+.lm-chart-headrow {
+    flex: 0 0 auto;
+    padding: 0 var(--lm-chart-pad-r) 0 var(--lm-chart-gutter);
+    margin-bottom: 6px;
+}
+
+.lm-chart-headrow[data-right='true'] {
+    padding-right: var(--lm-chart-gutter-r, 40px);
+}
+
+.lm-chart-headrow-cells {
+    display: flex;
+}
+
+.lm-chart-headcell,
+.lm-chart-headrow-title,
+.lm-chart-headcol-title {
+    font-size: var(--lm-chart-headerrow-size, 0.8em);
+    font-weight: var(--lm-chart-headerrow-weight, bold);
+    color: var(--lm-chart-headerrow-color, var(--lm-chart-text));
+    font-family: var(--lm-chart-headerrow-family, inherit);
+    font-style: var(--lm-chart-headerrow-style, normal);
+    white-space: nowrap;
+}
+
+.lm-chart-headrow-title {
+    margin-bottom: 4px;
+}
+
+.lm-chart-headrow .lm-chart-headcell {
+    flex: 1 1 0;
+    min-width: 0;
+    text-align: center;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+/* horizontal bars: the figures in a column right of the plot, one per row */
+.lm-chart-headcol {
+    position: relative;
+    flex: 0 0 var(--lm-headcol-w, auto);
+    display: flex;
+    flex-direction: column;
+    box-sizing: border-box;
+    padding-left: 8px;
+}
+
+.lm-chart-headcol[data-reverse='true'] {
+    flex-direction: column-reverse;
+}
+
+.lm-chart-headcol .lm-chart-headcell {
+    flex: 1 1 0;
+    min-height: 0;
+    display: block;
+    align-content: center;
+}
+
+/* its caption sits in the band of the value ticks, under the column */
+.lm-chart-headcol-title {
+    position: absolute;
+    left: 8px;
+    top: 100%;
+    margin-top: 4px;
+    line-height: 15px;
+}
+
+/* figures wider than their column: upright, reading bottom to top */
+.lm-chart-headrow[data-upright='true'] .lm-chart-headcell {
+    writing-mode: vertical-rl;
+    transform: rotate(180deg);
+    overflow: visible;
+    text-align: left;
+    line-height: 1;
+    display: flex;
+    align-items: center;
+}
+
+/* rotated: anchor each label's RIGHT END at the column centre, angle down-left */
+.lm-chart-xaxis[data-rotate='true'] {
+    align-items: flex-start;
+    overflow: visible;
+}
+
+.lm-chart-xaxis[data-rotate='true'] .lm-chart-cat {
+    position: relative;
+    overflow: visible;
+}
+
+.lm-chart-xaxis[data-rotate='true'] .lm-chart-cat-label {
+    position: absolute;
+    top: 4px;
+    right: 50%;
+    white-space: nowrap;
+    transform-origin: right top;
+    transform: rotate(var(--lm-cat-angle, -35deg));
+    /* as long as its text, up to its room (bars()): past it, an ellipsis.
+       (max-content: an absolutely placed label would otherwise shrink to the
+       half column left of its anchor) */
+    width: max-content;
+    max-width: var(--lm-cat-max, none);
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+/* 90°: the line's thickness falls right of the anchor — centre it on the column */
+.lm-chart-xaxis[data-rotate='true'][data-vertical='true']:not([data-anchor='start']) .lm-chart-cat-label {
+    right: calc(50% + 0.6em);
+}
+
+/* negative labelrotation: anchor each label's LEFT END at the column centre,
+   angle down-right, so the labels still hang below the axis */
+.lm-chart-xaxis[data-rotate='true'][data-anchor='start'] .lm-chart-cat-label {
+    right: auto;
+    left: 50%;
+    transform-origin: left top;
+}
+
+/* ---- line chart (SVG polylines + HTML markers, over the columns box) ---- */
+
+.lm-chart-lineoverlay {
+    position: absolute;
+    inset: 0;
+    pointer-events: none; /* columns underneath own the shared-tooltip hover */
+}
+
+.lm-chart-linesvg {
+    display: block;
+    width: 100%;
+    height: 100%;
+    overflow: visible;
+}
+
+.lm-chart-line {
+    fill: none;
+    stroke-width: 2;
+    vector-effect: non-scaling-stroke; /* constant width despite the stretch */
+    stroke-linejoin: round;
+    stroke-linecap: round;
+    transition: opacity 0.12s ease;
+}
+
+.lm-chart-line[data-dim='true'] {
+    opacity: 0.18;
+}
+
+.lm-chart-line[data-dashed='true'],
+.lm-chart-line[data-dashed='dashed'],
+.lm-chart-radar-area[data-dashed='dashed'] {
+    stroke-dasharray: 5 4;
+}
+
+.lm-chart-line[data-dashed='dotted'],
+.lm-chart-radar-area[data-dashed='dotted'] {
+    stroke-dasharray: 1 4;
+}
+
+.lm-chart-line[data-dashed='dashdot'],
+.lm-chart-radar-area[data-dashed='dashdot'] {
+    stroke-dasharray: 7 4 1 4;
+}
+
+.lm-chart-radar-area[data-nofill='true'] {
+    fill-opacity: 0;
+}
+
+/* area fill under a line series */
+.lm-chart-areafill {
+    /* --lm-chart-fill-opacity: the chart `fillopacity` (on the root) or a
+       series' own (inline); unset = these defaults. Dimmed: a third of it. */
+    opacity: var(--lm-chart-fill-opacity, 0.16);
+    stroke: none;
+}
+
+.lm-chart-areafill[data-dim='true'] {
+    opacity: calc(var(--lm-chart-fill-opacity, 0.16) * 0.3);
+}
+
+/* stacked areas tile on top of each other → render them more solid */
+.lm-chart-areafill[data-stacked='true'] {
+    opacity: var(--lm-chart-fill-opacity, 0.85);
+}
+
+.lm-chart-areafill[data-stacked='true'][data-dim='true'] {
+    opacity: calc(var(--lm-chart-fill-opacity, 0.85) * 0.3);
+}
+
+.lm-chart-marker {
+    position: absolute;
+    width: 9px;
+    height: 9px;
+    border-radius: 50%;
+    border: 2px solid var(--lm-chart-surface);
+    box-sizing: border-box;
+    transform: translate(-50%, -50%);
+    transition: opacity 0.12s ease;
+}
+
+.lm-chart-marker[data-dim='true'] {
+    opacity: 0.18;
+}
+
+/* marker shapes */
+.lm-chart-marker[data-shape='square'] {
+    border-radius: 1px;
+}
+
+.lm-chart-marker[data-shape='diamond'] {
+    border-radius: 1px;
+    transform: translate(-50%, -50%) rotate(45deg);
+}
+
+.lm-chart-marker[data-shape='triangle'] {
+    border-radius: 0;
+    clip-path: polygon(50% 0, 100% 100%, 0 100%);
+}
+
+/* stroked markers (x / plus / dash / star, Excel's x + − *): no fill or
+   ring; the lines are gradients in --lm-mk-c, --lm-mk-w wide (set inline
+   by markerStyle); the x is a plus rotated in ::before, the star both */
+.lm-chart-marker[data-shape='x'],
+.lm-chart-marker[data-shape='plus'],
+.lm-chart-marker[data-shape='dash'],
+.lm-chart-marker[data-shape='star'] {
+    border: 0;
+    border-radius: 0;
+    background: none;
+    box-shadow: none;
+}
+
+.lm-chart-marker[data-shape='plus'],
+.lm-chart-marker[data-shape='star'],
+.lm-chart-marker[data-shape='x']::before,
+.lm-chart-marker[data-shape='star']::before {
+    background: linear-gradient(var(--lm-mk-c), var(--lm-mk-c)) center / 100% var(--lm-mk-w) no-repeat,
+        linear-gradient(var(--lm-mk-c), var(--lm-mk-c)) center / var(--lm-mk-w) 100% no-repeat;
+}
+
+.lm-chart-marker[data-shape='dash'] {
+    background: linear-gradient(var(--lm-mk-c), var(--lm-mk-c)) center / 100% var(--lm-mk-w) no-repeat;
+}
+
+.lm-chart-marker[data-shape='x']::before,
+.lm-chart-marker[data-shape='star']::before {
+    content: '';
+    position: absolute;
+    transform: rotate(45deg);
+    pointer-events: none;
+}
+
+.lm-chart-marker[data-shape='x']::before,
+.lm-chart-marker[data-shape='star']::before {
+    inset: 0;
+}
+
+/* enlarge the markers in the hovered column (shared tooltip) */
+.lm-chart-marker[data-hot='true'] {
+    width: 13px;
+    height: 13px;
+    box-shadow: 0 0 0 3px rgba(0, 0, 0, 0.06);
+}
+
+/* markers become interactive only when the shared tooltip is off */
+.lm-chart-lineoverlay[data-interactive='true'] .lm-chart-marker {
+    pointer-events: auto;
+}
+
+/* series-name label at the end of its line (multi-series line charts) */
+.lm-chart-line-endlabel {
+    position: absolute;
+    transform: translate(calc(-100% + 4px), -150%);
+    font-size: 0.7em;
+    font-weight: bold;
+    white-space: nowrap;
+    pointer-events: none;
+    text-shadow: 0 0 3px var(--lm-chart-surface), 0 0 3px var(--lm-chart-surface);
+    transition: opacity 0.12s ease;
+}
+
+.lm-chart-line-endlabel[data-dim='true'] {
+    opacity: 0.18;
+}
+
+/* value label above a line/area/scatter point (positioned in %, like the markers) */
+.lm-chart-point-label {
+    position: absolute;
+    transform: translate(-50%, calc(-100% - 7px));
+    font-size: var(--lm-chart-values-size, 0.7em);
+    font-weight: var(--lm-chart-values-weight, bold);
+    color: var(--lm-chart-values-color, var(--lm-chart-text));
+    font-family: var(--lm-chart-values-family, inherit);
+    font-style: var(--lm-chart-values-style, normal);
+    white-space: nowrap;
+    pointer-events: none;
+    text-shadow: 0 0 3px var(--lm-chart-surface), 0 0 3px var(--lm-chart-surface);
+    transition: opacity 0.12s ease;
+}
+
+.lm-chart-point-label[data-dim='true'] {
+    opacity: 0.18;
+}
+
+/* ---- horizontal orientation (categories on the y-axis, values on x) ---- */
+
+.lm-chart-plotblock[data-orient='h'] {
+    --lm-ycats-w: 84px;
+}
+
+.lm-chart-harea {
+    flex: 1;
+    min-height: 0;
+    display: flex;
+    align-items: stretch;
+    /* the value label of the first bar is taller than a thin bar: room for its upper half */
+    margin-top: 0.3em;
+}
+
+/* category labels: a left column, one row per category, aligned to the bars;
+   held at --lm-ycats-w (min-width: 0), as the value rows below are offset
+   by it: a long name is cut, it does not widen the column */
+.lm-chart-ycats {
+    flex: 0 0 var(--lm-ycats-w);
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+}
+
+/* no category names: the same room left of the bars as right of them */
+.lm-chart-ycats-gap {
+    flex: 0 0 var(--lm-ycats-w);
+}
+
+/* yaxis.reverse on horizontal bars: the first category at the bottom.
+   Only the visual order flips; the DOM (and every event index) keeps the
+   data order. */
+.lm-chart-ycats[data-reverse='true'],
+.lm-chart-cols[data-orient='h'][data-reverse='true'] {
+    flex-direction: column-reverse;
+}
+
+.lm-chart-ycat {
+    flex: 1 1 0;
+    min-height: 0;
+    /* a block (centred by align-content), so a long name ends in an
+       ellipsis instead of overflowing a flex line */
+    display: block;
+    align-content: center;
+    padding-right: 8px;
+    font-size: var(--lm-chart-ylabels-size, 0.8em);
+    color: var(--lm-chart-ylabels-color, var(--lm-chart-axis));
+    font-family: var(--lm-chart-ylabels-family, inherit);
+    font-style: var(--lm-chart-ylabels-style, normal);
+    font-weight: var(--lm-chart-ylabels-weight, normal);
+    text-align: right;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+}
+
+/* rows shorter than a line (bars(), #63): every k-th name is written,
+   centred on its row and free to run over the rows around it (left empty) */
+.lm-chart-ycats[data-step='true'] .lm-chart-ycat {
+    position: relative;
+    overflow: visible;
+}
+
+.lm-chart-ycats[data-step='true'] .lm-chart-ycat-label {
+    position: absolute;
+    left: 0;
+    right: 8px;
+    top: 50%;
+    transform: translateY(-50%);
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+    line-height: 1.25;
+}
+
+/* every name fits in two lines and the rows have the room (bars()): wrap */
+.lm-chart-ycats[data-wrap='true'] .lm-chart-ycat {
+    white-space: normal;
+    line-height: 1.2;
+}
+
+/* the y-axis title beside the categories: pinned to --lm-ytitle-w, which
+   the value rows and the x title are offset by too */
+.lm-chart-harea > .lm-chart-ytitle {
+    flex: 0 0 var(--lm-ytitle-w, auto);
+    box-sizing: border-box;
+    overflow: hidden;
+}
+
+/* horizontal plot: no left gutter (ticks are on the bottom row) */
+.lm-chart-plot[data-orient='h'] {
+    padding-left: 0;
+}
+
+/* grid → vertical lines */
+.lm-chart-grid[data-orient='h'] {
+    inset: 0 var(--lm-chart-pad-r) 0 0;
+    flex-direction: row;
+    justify-content: space-between;
+}
+
+/* scatter/bubble: the plot keeps the y-tick gutter, so the numeric x grid
+   and the x labels must share it — otherwise the first tick (x=0) and its
+   gridline land left of the y axis, at the container edge */
+.lm-chart[data-type='scatter'] .lm-chart-grid[data-orient='h'],
+.lm-chart[data-type='bubble'] .lm-chart-grid[data-orient='h'] {
+    inset: 0 var(--lm-chart-pad-r) 0 var(--lm-chart-gutter);
+}
+
+/* the points, lines and bubble labels share that same box, so a % x lands
+   under its tick (not shifted into the y gutter) */
+.lm-chart-scatterbox {
+    position: absolute;
+    inset: 0 var(--lm-chart-pad-r) 0 var(--lm-chart-gutter);
+}
+
+/* right (y2) axis on scatter/bubble: its gutter, like the bars' */
+.lm-chart-plot[data-right='true'] .lm-chart-scatterbox,
+.lm-chart[data-type='scatter'] .lm-chart-plot[data-right='true'] .lm-chart-grid,
+.lm-chart[data-type='bubble'] .lm-chart-plot[data-right='true'] .lm-chart-grid {
+    right: var(--lm-chart-gutter-r, 40px);
+}
+
+.lm-chart-plot[data-right='true'] + .lm-chart-xvalues {
+    padding-right: var(--lm-chart-gutter-r, 40px);
+}
+
+.lm-chart[data-type='scatter'] .lm-chart-xvalues,
+.lm-chart[data-type='bubble'] .lm-chart-xvalues {
+    padding-left: var(--lm-chart-gutter);
+}
+
+.lm-chart-grid[data-orient='h'] .lm-chart-gridline {
+    border-top: none;
+    /* vertical lines: the x axis grid (xaxis.grid) */
+    border-left: var(--lm-chart-xgrid-width, 1px) var(--lm-chart-xgrid-style, solid) var(--lm-chart-xgrid-color, var(--lm-chart-grid));
+    height: auto;
+    width: 0;
+}
+
+.lm-chart-grid[data-orient='h'] .lm-chart-gridline[data-zero='true'] {
+    border-top: none;
+    border-left: 1px solid var(--lm-chart-baseline);
+}
+
+/* cols → stacked rows */
+.lm-chart-cols[data-orient='h'] {
+    flex-direction: column;
+    align-items: stretch;
+}
+
+.lm-chart-cols[data-orient='h'] .lm-chart-col {
+    height: auto;
+    /* a row is as tall as its share of the plot, however many bars it
+       holds: their gaps must not hold it open (the rows would leave the
+       plot, and the names beside them would no longer face their bars) */
+    min-height: 0;
+}
+
+/* grouped horizontal: bar slots stack vertically inside the row
+   (% padding resolves against the WIDTH, so the vertical groupPadding
+   comes from the bar insets below instead) */
+.lm-chart-stack[data-orient='h'] {
+    flex-direction: column;
+    height: 100%;
+    min-height: 0;
+    padding: 0;
+    /* the gap between the bars of a row scales with the row */
+    gap: min(3px, 4%);
+}
+
+.lm-chart-stack[data-orient='h'] .lm-chart-barslot {
+    height: auto;
+    width: 100%;
+    min-height: 2px;
+    min-width: 0;
+}
+
+/* grouped horizontal: a share of the row is left free above and below the
+   group, so two categories do not read as one block */
+.lm-chart-stack[data-orient='h']:has(.lm-chart-barslot + .lm-chart-barslot)::before,
+.lm-chart-stack[data-orient='h']:has(.lm-chart-barslot + .lm-chart-barslot)::after {
+    content: '';
+    flex: 0.45 1 0;
+}
+
+/* population pyramid (mirror): the two series share the row — slots
+   overlay instead of stacking into sub-rows (they sit on opposite sides
+   of the baseline so they never collide) */
+.lm-chart-stack[data-mirror='true'] .lm-chart-barslot {
+    position: absolute;
+    inset: 0;
+}
+
+.lm-chart-stack[data-mirror='true'] .lm-chart-bar[data-orient='h'] {
+    top: 16%;
+    bottom: 16%;
+}
+
+/* mirrored (negative) horizontal bar labels sit at the bar's outer end */
+.lm-chart-stack:not([data-stacked='true']) .lm-chart-bar[data-orient='h'][data-neg='true'] .lm-chart-value {
+    left: auto;
+    right: 100%;
+    margin: 0 4px 0 0;
+    text-align: right;
+}
+
+/* horizontal bars grow rightward from the baseline */
+.lm-chart-bar[data-orient='h'] {
+    left: auto;
+    right: auto;
+    top: 10%;
+    bottom: 10%;
+    border-radius: 0 4px 4px 0;
+}
+
+/* single horizontal series: match the vertical group+point padding (48%) */
+.lm-chart-barslot:only-child .lm-chart-bar[data-orient='h'] {
+    top: 26%;
+    bottom: 26%;
+}
+
+.lm-chart-bar[data-orient='h'][data-neg='true'] {
+    border-radius: 4px 0 0 4px;
+}
+
+.lm-chart-stack[data-stacked='true'][data-orient='h'] .lm-chart-bar {
+    left: auto;
+    right: auto;
+    top: 26%;
+    bottom: 26%;
+    margin: 0;
+    max-width: none; /* segments span their full width (override the vertical cap) */
+    border-radius: 0;
+}
+
+/* grouped horizontal value label sits to the right of the bar end;
+   stacked horizontal labels stay centred in the segment (the stacked rule) */
+.lm-chart-stack:not([data-stacked='true']) .lm-chart-bar[data-orient='h'] .lm-chart-value {
+    left: 100%;
+    right: auto;
+    top: 50%;
+    bottom: auto;
+    transform: translateY(-50%);
+    margin: 0 0 0 4px;
+    text-align: left;
+    white-space: nowrap; /* the scale leaves it room past the bar (bars()) */
+}
+
+/* value tick row under the horizontal plot, offset to align under the bars */
+.lm-chart-xvalues {
+    flex: 0 0 auto;
+    display: flex;
+    justify-content: space-between;
+    padding-left: calc(var(--lm-ycats-w, 0px) + var(--lm-ytitle-w, 0px));
+    padding-right: calc(var(--lm-chart-pad-r) + var(--lm-headcol-w, 0px));
+    margin-top: 4px;
+    min-height: 15px; /* room for the absolute tick spans so xtitle clears them */
+}
+
+.lm-chart-xval {
+    width: 0;
+    position: relative;
+}
+
+.lm-chart-xval > span {
+    position: absolute;
+    left: 0;
+    top: 0;
+    transform: translateX(-50%);
+    font-size: var(--lm-chart-xlabels-size, 0.8em);
+    color: var(--lm-chart-xlabels-color, var(--lm-chart-axis));
+    font-family: var(--lm-chart-xlabels-family, inherit);
+    font-style: var(--lm-chart-xlabels-style, normal);
+    font-weight: var(--lm-chart-xlabels-weight, normal);
+    white-space: nowrap;
+    /* the row is 15px tall: a taller line box would leave the chart */
+    line-height: 1.15;
+}
+
+.lm-chart-xval[data-start='true'] > span {
+    transform: none;
+}
+
+/* a wide last tick ends at the chart's right edge (the plot's right padding past its line) */
+.lm-chart-xval[data-end='true'] > span {
+    transform: translateX(calc(-100% + var(--lm-chart-pad-r)));
+}
+
+.lm-chart-xtitle-h {
+    padding-left: calc(var(--lm-ycats-w, 0px) + var(--lm-ytitle-w, 0px));
+}
+
+/* horizontal bars: the top (x2) axis of the axis: 'right' series — its
+   own value row above the plot and its title above that; fonts fall back
+   to the bottom axis */
+.lm-chart-xvalues[data-top='true'] {
+    margin-top: 0;
+    margin-bottom: 4px;
+}
+
+.lm-chart-xvalues[data-top='true'] .lm-chart-xval > span {
+    font-size: var(--lm-chart-x2labels-size, var(--lm-chart-xlabels-size, 0.8em));
+    color: var(--lm-chart-x2labels-color, var(--lm-chart-xlabels-color, var(--lm-chart-axis)));
+    font-family: var(--lm-chart-x2labels-family, var(--lm-chart-xlabels-family, inherit));
+    font-style: var(--lm-chart-x2labels-style, var(--lm-chart-xlabels-style, normal));
+    font-weight: var(--lm-chart-x2labels-weight, var(--lm-chart-xlabels-weight, normal));
+}
+
+.lm-chart-x2title {
+    margin-top: 0;
+    margin-bottom: 4px;
+    font-size: var(--lm-chart-x2title-size, var(--lm-chart-xtitle-size, 0.8em));
+    color: var(--lm-chart-x2title-color, var(--lm-chart-xtitle-color, var(--lm-chart-muted)));
+    font-family: var(--lm-chart-x2title-family, var(--lm-chart-xtitle-family, inherit));
+    font-style: var(--lm-chart-x2title-style, var(--lm-chart-xtitle-style, normal));
+    font-weight: var(--lm-chart-x2title-weight, var(--lm-chart-xtitle-weight, normal));
+}
+
+/* ---- reference lines & bands ---- */
+
+.lm-chart-refs {
+    position: absolute;
+    inset: 0 var(--lm-chart-pad-r) 0 var(--lm-chart-gutter); /* match the cols box */
+    pointer-events: none;
+    overflow: hidden;
+}
+
+.lm-chart-plot[data-right='true'] .lm-chart-refs {
+    right: var(--lm-chart-gutter-r, 40px);
+}
+
+.lm-chart-plot[data-orient='h'] .lm-chart-refs {
+    left: 0;
+}
+
+.lm-chart-plotband {
+    position: absolute;
+    left: 0;
+    right: 0;
+}
+
+.lm-chart-plotband[data-orient='h'] {
+    top: 0;
+    bottom: 0;
+    left: auto;
+    right: auto;
+}
+
+.lm-chart-plotline {
+    position: absolute;
+    left: 0;
+    right: 0;
+    height: 0;
+}
+
+.lm-chart-plotline[data-orient='h'] {
+    top: 0;
+    bottom: 0;
+    left: 0;
+    right: auto;
+    width: 0;
+    height: auto;
+}
+
+.lm-chart-plotline-label {
+    position: absolute;
+    right: 2px;
+    top: 2px;
+    font-size: 10px;
+    font-weight: 600;
+    background: var(--lm-chart-surface);
+    padding: 0 3px;
+    border-radius: var(--lm-radius, 6px);
+}
+
+/* labelalign 'end': the other end of the line */
+.lm-chart-plotline-label[data-align='end'] {
+    right: auto;
+    left: 2px;
+}
+
+.lm-chart-plotline[data-orient='h'] .lm-chart-plotline-label[data-align='end'] {
+    top: auto;
+    bottom: 2px;
+}
+
+.lm-chart-plotline[data-orient='h'] .lm-chart-plotline-label {
+    right: auto;
+    left: 2px;
+    top: 2px;
+}
+
+.lm-chart-plotband-label {
+    position: absolute;
+    left: 4px;
+    top: 2px;
+    font-size: 10px;
+    color: var(--lm-chart-muted);
+}
+
+/* waterfall running-total connectors (dashed handoff between bars) */
+.lm-chart-wf-link {
+    position: absolute;
+    height: 0;
+    border-top: 1px dashed var(--lm-chart-axis);
+    opacity: 0.55;
+    pointer-events: none;
+}
+
+/* annotations: a callout pinned to a data point */
+.lm-chart-anno {
+    position: absolute;
+    transform: translate(-50%, -50%);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+}
+
+.lm-chart-anno-dot {
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    border: 1.5px solid var(--lm-chart-surface);
+    box-sizing: border-box;
+    order: 2;
+}
+
+.lm-chart-anno-text {
+    order: 1;
+    margin-bottom: 3px;
+    padding: 2px 6px;
+    font-size: 10px;
+    font-weight: 600;
+    color: var(--lm-chart-text);
+    background: var(--lm-chart-surface);
+    border: 1px solid;
+    border-radius: var(--lm-radius, 6px);
+    white-space: nowrap;
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.08);
+}
+
+/* ---- radar / spider ---- */
+
+.lm-chart-radar-ring {
+    fill: none;
+    /* raxis.grid: colour, px width (then non-scaling), dasharray */
+    stroke: var(--lm-chart-rgrid-color, var(--lm-chart-grid));
+    stroke-width: var(--lm-chart-rgrid-width, 0.5);
+    stroke-dasharray: var(--lm-chart-rgrid-dash, none);
+    vector-effect: var(--lm-chart-rgrid-ve, none);
+}
+
+.lm-chart-radar-spoke {
+    /* raxis.spokes */
+    stroke: var(--lm-chart-rspokes-color, var(--lm-chart-grid));
+    stroke-width: var(--lm-chart-rspokes-width, 0.5);
+    stroke-dasharray: var(--lm-chart-rspokes-dash, none);
+    vector-effect: var(--lm-chart-rspokes-ve, none);
+}
+
+.lm-chart-radar-area {
+    fill-opacity: var(--lm-chart-fill-opacity, 0.16);
+    stroke-width: 1.5;
+    stroke-linejoin: round;
+    vector-effect: non-scaling-stroke;
+    transition: opacity 0.12s ease;
+}
+
+.lm-chart-radar-area[data-dim='true'] {
+    opacity: 0.18;
+}
+
+.lm-chart-radar-dot {
+    cursor: default;
+    transition: opacity 0.12s ease;
+}
+
+.lm-chart-radar-dot:hover {
+    r: 2.4;
+}
+
+/* markers: false — the vertex stays as a hover target only */
+.lm-chart-radar-dot[data-hidden='true']:hover {
+    r: 1.6;
+}
+
+.lm-chart-radar-dot[data-dim='true'] {
+    opacity: 0.18;
+}
+
+/* radar value ticks up the 12-o'clock spoke */
+.lm-chart-radar-tickval {
+    position: absolute;
+    transform: translate(3px, -50%);
+    font-size: var(--lm-chart-rticks-size, 0.65em);
+    color: var(--lm-chart-rticks-color, var(--lm-chart-muted));
+    font-family: var(--lm-chart-rticks-family, inherit);
+    font-style: var(--lm-chart-rticks-style, normal);
+    font-weight: var(--lm-chart-rticks-weight, normal);
+    white-space: nowrap;
+    pointer-events: none;
+}
+
+.lm-chart-radar-label {
+    position: absolute;
+    transform: translate(-50%, -50%);
+    font-size: var(--lm-chart-rlabels-size, 10px);
+    color: var(--lm-chart-rlabels-color, var(--lm-chart-muted));
+    font-family: var(--lm-chart-rlabels-family, inherit);
+    font-style: var(--lm-chart-rlabels-style, normal);
+    font-weight: var(--lm-chart-rlabels-weight, normal);
+    /* a long axis name wraps (the room beside the web is narrow) */
+    white-space: normal;
+    max-width: 84px;
+    width: max-content;
+    text-align: center;
+    line-height: 1.15;
+}
+
+/* over or under the web there is room for a longer line */
+.lm-chart-radar-label[data-mid='true'] {
+    max-width: 170px;
+}
+
+/* ---- gauge ---- */
+
+.lm-chart-gauge-track {
+    stroke: var(--lm-chart-grid);
+}
+
+.lm-chart-gauge-needle {
+    stroke: var(--lm-chart-text);
+    stroke-width: 2;
+    stroke-linecap: round;
+}
+
+.lm-chart-gauge-hub {
+    fill: var(--lm-chart-text);
+}
+
+.lm-chart-gauge-tickline {
+    stroke: var(--lm-chart-axis);
+    stroke-width: 0.35;
+    opacity: 0.55;
+}
+
+.lm-chart-gauge-tickline[data-major='true'] {
+    stroke-width: 0.7;
+    opacity: 0.9;
+}
+
+.lm-chart-gauge-tick {
+    position: absolute;
+    transform: translate(-50%, -50%);
+    font-size: 0.7em;
+    color: var(--lm-chart-muted);
+    white-space: nowrap;
+    pointer-events: none;
+}
+
+.lm-chart-gauge-center {
+    position: absolute;
+    left: 50%;
+    top: 70%; /* below the hub/needle */
+    transform: translate(-50%, -50%);
+    text-align: center;
+}
+
+/* a solid gauge has no hub: its value sits in the middle of the arc */
+.lm-chart-gauge-center[data-solid='true'] {
+    top: 50%;
+}
+
+.lm-chart-gauge-center[data-solid='true'] .lm-chart-gauge-value {
+    font-size: 1.75em;
+}
+
+.lm-chart-gauge-arc {
+    transition: filter 0.12s ease;
+}
+
+.lm-chart-gauge-arc:hover {
+    filter: brightness(1.08);
+}
+
+.lm-chart-gauge-value {
+    font-size: 1.4em;
+    font-weight: 700;
+    color: var(--lm-chart-title);
+}
+
+.lm-chart-gauge-name {
+    font-size: 0.7em;
+    color: var(--lm-chart-muted);
+}
+
+/* a value past the scale (gaugeChart): a mark across that end of the arc
+   and "above max" / "below min" under the value */
+.lm-chart-gauge-range {
+    stroke: var(--lm-chart-title, #333333);
+    stroke-width: 1.6;
+    stroke-linecap: round;
+}
+
+.lm-chart-gauge-rangetext {
+    font-size: 0.7em;
+    font-weight: 600;
+    color: var(--lm-chart-title, #333333);
+}
+
+/* ---- funnel ---- */
+
+.lm-chart-funnel {
+    position: relative;
+    height: 100%;
+    max-height: 320px;
+    width: 100%;
+    max-width: 440px;
+}
+
+.lm-chart-funnel-seg {
+    stroke: var(--lm-chart-surface);
+    stroke-width: 0.5;
+    transition: opacity 0.12s ease;
+}
+
+.lm-chart-funnel-seg:hover {
+    opacity: 0.9;
+}
+
+.lm-chart-funnel-label {
+    position: absolute;
+    left: 50%;
+    transform: translate(-50%, -50%);
+    font-size: 11px;
+    color: #fff;
+    font-weight: 600;
+    text-shadow: 0 1px 2px rgba(0, 0, 0, 0.35);
+    pointer-events: none;
+    white-space: nowrap;
+}
+
+/* narrow segments: label sits outside to the right in dark text */
+.lm-chart-funnel-label[data-out='true'] {
+    transform: translate(0, -50%);
+    color: var(--lm-chart-text);
+    font-weight: 500;
+    text-shadow: none;
+}
+
+/* ---- candlestick / OHLC ---- */
+
+.lm-chart-ohlc,
+.lm-chart-box {
+    position: absolute;
+    inset: 0;
+}
+
+.lm-chart-ohlc-wick {
+    position: absolute;
+    left: 50%;
+    transform: translateX(-50%);
+    width: 1px;
+}
+
+.lm-chart-ohlc-body {
+    position: absolute;
+    left: 28%;
+    right: 28%;
+    min-height: 1px;
+    border: 1px solid;
+    border-radius: 1px;
+}
+
+.lm-chart-ohlc-val {
+    position: absolute;
+    left: 50%;
+    font-size: 9px;
+    color: var(--lm-chart-muted);
+    white-space: nowrap;
+    pointer-events: none;
+}
+
+.lm-chart-ohlc-val[data-pos='hi'] {
+    transform: translate(-50%, -110%);
+}
+
+.lm-chart-ohlc-val[data-pos='lo'] {
+    transform: translate(-50%, 12%);
+}
+
+/* ---- boxplot ---- */
+
+.lm-chart-box-whisker {
+    position: absolute;
+    left: 50%;
+    transform: translateX(-50%);
+    width: 1px;
+    background: var(--lm-chart-axis);
+}
+
+.lm-chart-box-rect {
+    position: absolute;
+    left: 26%;
+    right: 26%;
+    border: 1.5px solid;
+    border-radius: var(--lm-radius, 6px);
+}
+
+.lm-chart-box-median {
+    position: absolute;
+    left: 26%;
+    right: 26%;
+    height: 2px;
+}
+
+/* whisker end caps */
+.lm-chart-box-cap {
+    position: absolute;
+    left: 40%;
+    right: 40%;
+    height: 1px;
+    background: var(--lm-chart-axis);
+}
+
+.lm-chart-box-val {
+    position: absolute;
+    font-size: 9px;
+    color: var(--lm-chart-muted);
+    white-space: nowrap;
+    pointer-events: none;
+}
+
+.lm-chart-box-val[data-pos='hi'] {
+    left: 50%;
+    transform: translate(-50%, -120%);
+}
+
+.lm-chart-box-val[data-pos='lo'] {
+    left: 50%;
+    transform: translate(-50%, 20%);
+}
+
+.lm-chart-box-val[data-pos='md'] {
+    left: 76%;
+    transform: translateY(-50%);
+}
+
+/* ---- range (area-range / column-range) ---- */
+
+.lm-chart-range-mark {
+    position: absolute;
+    inset: 0;
+}
+
+.lm-chart-range-bar {
+    position: absolute;
+    left: 18%;
+    right: 18%;
+    border-radius: var(--lm-radius, 6px);
+    min-height: 1px;
+}
+
+.lm-chart-range-val {
+    position: absolute;
+    left: 50%;
+    font-size: 9px;
+    color: var(--lm-chart-muted);
+    white-space: nowrap;
+    pointer-events: none;
+}
+
+.lm-chart-range-val[data-pos='hi'] {
+    transform: translate(-50%, -120%);
+}
+
+.lm-chart-range-val[data-pos='lo'] {
+    transform: translate(-50%, 20%);
+}
+
+/* ---- bullet (KPI) ---- */
+
+.lm-chart-bullet {
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    gap: 6px;
+    height: 100%;
+    width: 100%;
+    padding: 0 4px;
+}
+
+.lm-chart-bullet-label {
+    font-size: 12px;
+    color: var(--lm-chart-muted);
+}
+
+.lm-chart-bullet-track {
+    position: relative;
+    height: 26px;
+    background: var(--lm-background-color-highlight, #f0f1f3);
+    border-radius: var(--lm-radius, 6px);
+}
+
+.lm-chart-bullet-band {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+}
+
+.lm-chart-bullet-measure {
+    position: absolute;
+    top: 28%;
+    bottom: 28%;
+    left: 0;
+    border-radius: var(--lm-radius, 6px);
+}
+
+.lm-chart-bullet-target {
+    position: absolute;
+    top: 8%;
+    bottom: 8%;
+    width: 3px;
+    transform: translateX(-50%);
+    border-radius: 1px;
+}
+
+.lm-chart-bullet-axis {
+    display: flex;
+    justify-content: space-between;
+    font-size: 10px;
+    color: var(--lm-chart-axis);
+}
+
+/* ---- heatmap ---- */
+
+.lm-chart-heat {
+    display: flex;
+    flex-direction: column;
+    height: 100%;
+    width: 100%;
+    gap: 6px;
+}
+
+.lm-chart-heat-grid {
+    flex: 1;
+    display: grid;
+    gap: 2px;
+}
+
+.lm-chart-heat-rowlabel {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    text-align: right;
+    line-height: 1.2;
+    min-width: 0;
+    padding-right: 8px;
+    font-size: var(--lm-chart-ylabels-size, 11px);
+    color: var(--lm-chart-ylabels-color, var(--lm-chart-muted));
+    font-family: var(--lm-chart-ylabels-family, inherit);
+    font-style: var(--lm-chart-ylabels-style, normal);
+    font-weight: var(--lm-chart-ylabels-weight, normal);
+    overflow: hidden;
+    overflow-wrap: anywhere;
+}
+
+.lm-chart-heat-cell {
+    /* subtle by default; the `borderradius` prop sets the var */
+    border-radius: var(--lm-chart-cell-radius, 2px);
+    min-height: 14px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 10px;
+    color: #fff;
+    transition: filter 0.1s ease;
+}
+
+.lm-chart-heat-cell {
+    cursor: default;
+}
+
+.lm-chart-heat-cell:hover {
+    filter: brightness(1.1);
+}
+
+/* cross-highlight: dim cells outside the hovered row/column */
+.lm-chart-heat-cell[data-dim='true'] {
+    opacity: 0.35;
+}
+
+.lm-chart-heat-rowlabel[data-on='true'],
+.lm-chart-heat-xaxis .lm-chart-cat[data-on='true'] {
+    color: var(--lm-chart-text);
+    font-weight: 600;
+}
+
+.lm-chart-heat-cell[data-empty='true'] {
+    background: transparent;
+}
+
+.lm-chart-heat-xaxis {
+    display: flex;
+    padding-left: var(--lm-heat-label-w, 76px);
+    gap: 2px;
+}
+
+.lm-chart-heat-xaxis[data-off='true'] {
+    display: none;
+}
+
+/* the column names wrap under their cells */
+.lm-chart-heat-xaxis .lm-chart-cat {
+    white-space: normal;
+    line-height: 1.2;
+    overflow-wrap: anywhere;
+}
+
+.lm-chart-heat-xaxis .lm-chart-cat {
+    flex: 1 1 0;
+    min-width: 0;
+}
+
+/* the grid, with the upright scale at its right when asked */
+.lm-chart-heat-main {
+    flex: 1;
+    min-height: 0;
+    display: flex;
+    gap: 14px;
+}
+
+.lm-chart-heat-main > .lm-chart-heat-grid {
+    flex: 1;
+    min-width: 0;
+}
+
+/* the scale (the ruler): a colour bar and, along it, a mark at each round value */
+.lm-chart-heat-scale {
+    position: relative;
+    flex: 0 0 auto;
+    align-self: center;
+    width: min(200px, 46%);
+    margin-top: 4px;
+    padding-bottom: 16px;
+    font-size: var(--lm-chart-ylabels-size, 11px);
+    color: var(--lm-chart-muted);
+}
+
+.lm-chart-heat-bar {
+    position: relative;
+    display: block;
+    width: 100%;
+    height: 8px;
+    border-radius: 2px;
+    box-shadow: inset 0 0 0 1px rgba(128, 128, 128, 0.35);
+}
+
+/* a division: a hairline of the surface colour across the bar, so each
+   step of the scale reads as a segment */
+.lm-chart-heat-div {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    width: 2px;
+    margin-left: -1px;
+    background: var(--lm-chart-surface);
+}
+
+.lm-chart-heat-marks {
+    position: absolute;
+    left: 0;
+    right: 0;
+    top: 8px;
+    height: 16px;
+}
+
+.lm-chart-heat-mark {
+    position: absolute;
+    top: 5px;
+    transform: translateX(-50%);
+    line-height: 1;
+    white-space: nowrap;
+}
+
+/* its tick, from the bar to the number */
+.lm-chart-heat-mark::before {
+    content: '';
+    position: absolute;
+    left: 50%;
+    top: -5px;
+    width: 1px;
+    height: 4px;
+    background: currentColor;
+}
+
+/* upright, right of the grid: the top of the scale is the highest value */
+.lm-chart-heat-scale[data-side='right'] {
+    /* shorter than the grid, centred on it */
+    align-self: center;
+    height: 68%;
+    max-height: 220px;
+    width: auto;
+    margin: 0;
+    padding: 0 0 0 0;
+    display: flex;
+    gap: 0;
+    min-width: 46px;
+}
+
+.lm-chart-heat-scale[data-side='right'] .lm-chart-heat-bar {
+    width: 9px;
+    height: 100%;
+}
+
+.lm-chart-heat-scale[data-side='right'] .lm-chart-heat-div {
+    top: auto;
+    left: 0;
+    right: 0;
+    width: auto;
+    height: 2px;
+    margin: 0 0 -1px;
+}
+
+.lm-chart-heat-scale[data-side='right'] .lm-chart-heat-marks {
+    left: 9px;
+    right: auto;
+    top: 0;
+    bottom: 0;
+    height: auto;
+}
+
+.lm-chart-heat-scale[data-side='right'] .lm-chart-heat-mark {
+    top: auto;
+    left: 9px;
+    transform: translateY(50%);
+}
+
+.lm-chart-heat-scale[data-side='right'] .lm-chart-heat-mark::before {
+    left: -9px;
+    top: 50%;
+    width: 5px;
+    height: 1px;
+}
+
+/* the two ends stay inside the bar's length */
+.lm-chart-heat-scale[data-side='right'] .lm-chart-heat-mark[data-end='lo'] { transform: translateY(0); }
+.lm-chart-heat-scale[data-side='right'] .lm-chart-heat-mark[data-end='hi'] { transform: translateY(100%); }
+.lm-chart-heat-scale[data-side='right'] .lm-chart-heat-mark[data-end='lo']::before { top: auto; bottom: 0; }
+.lm-chart-heat-scale[data-side='right'] .lm-chart-heat-mark[data-end='hi']::before { top: 0; }
+
+/* the names under the columns stop where the upright scale starts */
+.lm-chart-heat[data-scale='right'] .lm-chart-heat-xaxis {
+    padding-right: 60px;
+}
+
+/* ---- scatter / bubble ---- */
+
+.lm-chart-scatter {
+    position: absolute;
+    inset: 0;
+    overflow: visible;
+}
+
+.lm-chart-dot {
+    opacity: 0.72;
+    cursor: default;
+    transition: opacity 0.12s ease;
+}
+
+.lm-chart-dot:hover {
+    opacity: 1;
+    stroke: rgba(0, 0, 0, 0.12);
+    stroke-width: 3;
+}
+
+.lm-chart-dot[data-dim='true'] {
+    opacity: 0.12;
+}
+
+/* non-circle scatter markers: <rect>s anchored by x/y in %, centred and
+   reshaped here (transform-box makes % transforms use the marker's own box) */
+.lm-chart-dot[data-shape] {
+    transform-box: fill-box;
+    transform: translate(-50%, -50%);
+}
+
+.lm-chart-dot[data-shape='diamond'] {
+    transform: translate(-50%, -50%) rotate(45deg);
+}
+
+.lm-chart-dot[data-shape='triangle'] {
+    clip-path: polygon(50% 0, 100% 100%, 0 100%);
+}
+
+/* bubble name labels, centred over their bubble */
+.lm-chart-bubble-name {
+    position: absolute;
+    transform: translate(-50%, -50%);
+    font-size: 0.7em;
+    font-weight: bold;
+    color: var(--lm-chart-text);
+    pointer-events: none;
+    white-space: nowrap;
+}
+
+/* bubble size-scale legend (bottom-right of the plot) */
+.lm-chart-bubble-legend {
+    position: absolute;
+    right: 6px;
+    bottom: 6px;
+    display: flex;
+    align-items: flex-end;
+    gap: 12px;
+    pointer-events: none;
+}
+
+.lm-chart-bubble-ref {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 2px;
+}
+
+.lm-chart-bubble-dot {
+    border-radius: 50%;
+    border: 1px solid var(--lm-border-color, #e4e4e7);
+    background: rgba(99, 110, 130, 0.12);
+}
+
+.lm-chart-bubble-z {
+    font-size: 10px;
+    color: var(--lm-chart-muted);
+}
+
+/* ---- zoom-to-explore ---- */
+
+.lm-chart-cols[data-zoom='true'] {
+    cursor: crosshair;
+}
+
+.lm-chart-zoomsel {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    background: rgba(37, 99, 235, 0.12);
+    border-left: 1px solid rgba(37, 99, 235, 0.5);
+    border-right: 1px solid rgba(37, 99, 235, 0.5);
+    pointer-events: none;
+}
+
+.lm-chart-zoomreset {
+    position: absolute;
+    top: 2px;
+    right: 2px;
+    z-index: 4;
+    font-size: 12px;
+    line-height: 1;
+    color: var(--lm-chart-muted);
+    background: var(--lm-chart-surface);
+    border: 1px solid var(--lm-chart-grid);
+    border-radius: var(--lm-radius, 6px);
+    padding: 3px 6px;
+    cursor: pointer;
+}
+
+.lm-chart-zoomreset:hover {
+    background: var(--lm-chart-surface);
+    color: var(--lm-chart-text);
+}
+
+/* ---- toolbar (export) ---- */
+
+.lm-chart-toolbar {
+    position: absolute;
+    top: 0;
+    right: 0;
+    z-index: 4;
+    display: flex;
+    gap: 4px;
+}
+
+.lm-chart-tool {
+    font: inherit;
+    font-size: 11px;
+    color: var(--lm-chart-muted);
+    background: var(--lm-chart-surface);
+    border: 1px solid var(--lm-chart-grid);
+    border-radius: var(--lm-radius, 6px);
+    padding: 2px 7px;
+    cursor: pointer;
+}
+
+.lm-chart-tool:hover {
+    background: var(--lm-chart-surface);
+    color: var(--lm-chart-text);
+}
+
+/* ---- treemap: squarified rectangles ---- */
+
+.lm-chart-treemap {
+    position: relative;
+    width: 100%;
+    height: 100%;
+}
+
+.lm-chart-treemap-tile {
+    position: absolute;
+    box-sizing: border-box;
+    border: 1px solid var(--lm-chart-surface);
+    overflow: hidden;
+    cursor: pointer;
+    transition: filter 0.1s ease, opacity 0.1s ease;
+    display: flex;
+    align-items: flex-start;
+}
+
+.lm-chart-treemap-tile:hover {
+    filter: brightness(1.08);
+}
+
+.lm-chart-treemap-tile[data-dim='true'] {
+    opacity: 0.4;
+}
+
+.lm-chart-treemap-label {
+    padding: 4px 6px;
+    line-height: 1.25;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+}
+
+/* a tile is its own container: a label that would not fit it is not drawn
+   (its value first, then its name) rather than cut mid-letter */
+.lm-chart-treemap-tile {
+    container-type: size;
+}
+
+@container (max-height: 30px) {
+    .lm-chart-treemap-val { display: none; }
+}
+
+@container (max-height: 15px) or (max-width: 26px) {
+    .lm-chart-treemap-name { display: none; }
+}
+
+.lm-chart-treemap-name {
+    font-size: 12px;
+    font-weight: 600;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.lm-chart-treemap-val {
+    font-size: 11px;
+    opacity: 0.85;
+}
+
+/* grouped treemap (points with `parent`): one box per group with a header
+   band naming it and its leaves squarified below */
+.lm-chart-treemap-group {
+    position: absolute;
+    box-sizing: border-box;
+    border: 1px solid var(--lm-chart-surface);
+    overflow: hidden;
+    transition: opacity 0.1s ease;
+}
+
+.lm-chart-treemap-group[data-dim='true'] {
+    opacity: 0.4;
+}
+
+.lm-chart-treemap-head {
+    box-sizing: border-box;
+    height: 18px; /* a fixed band: the leaves fill the rest */
+    padding: 0 6px;
+    font-size: 12px;
+    font-weight: 700;
+    line-height: 1.2;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    display: flex;
+    align-items: center;
+}
+
+.lm-chart-treemap-leaves {
+    position: absolute;
+    left: 0;
+    right: 0;
+    top: 18px;
+    bottom: 0;
+}
+
+.lm-chart-treemap-leaves .lm-chart-treemap-tile {
+    border-color: rgba(255, 255, 255, 0.55);
+}
+
+/* ---- sparkline: tiny axisless inline chart ---- */
+
+.lm-chart[data-spark='true'] {
+    padding: 0;
+    min-height: 0;
+}
+
+.lm-chart-spark {
+    position: relative;
+    width: 100%;
+    height: 100%;
+    display: flex;
+    align-items: stretch;
+    gap: 6px;
+}
+
+.lm-chart-spark-svg {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+}
+
+.lm-chart-spark-path {
+    fill: none;
+    stroke-width: 1.5;
+    vector-effect: non-scaling-stroke;
+}
+
+.lm-chart-spark-area {
+    opacity: 0.18;
+    stroke: none;
+}
+
+.lm-chart-spark-dot {
+    position: absolute;
+    width: 5px;
+    height: 5px;
+    border-radius: 50%;
+    transform: translate(-50%, -50%);
+    pointer-events: none;
+}
+
+.lm-chart-spark-bars {
+    flex: 1 1 auto;
+    display: flex;
+    align-items: stretch;
+    gap: 1px;
+    height: 100%;
+}
+
+.lm-chart-spark-slot {
+    position: relative;
+    flex: 1 1 0;
+    min-width: 0;
+    height: 100%;
+}
+
+.lm-chart-spark-bar {
+    position: absolute;
+    left: 0;
+    right: 0;
+    border-radius: 1px;
+}
+
+.lm-chart-spark-val {
+    flex: 0 0 auto;
+    align-self: center;
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--lm-chart-text);
+    white-space: nowrap;
+}
+
+/* ---- navigator: overview sparkline + draggable x-window ---- */
+
+.lm-chart-nav {
+    margin-top: 8px;
+}
+
+.lm-chart-nav-inner {
+    position: relative;
+    height: 38px;
+    /* align with the plot's gutters */
+    margin-left: var(--lm-chart-gutter);
+    margin-right: var(--lm-chart-pad-r);
+    background: var(--lm-chart-nav-bg, rgba(99, 110, 130, 0.06));
+    border-radius: var(--lm-radius, 6px);
+    overflow: hidden;
+    user-select: none;
+}
+
+.lm-chart-nav-inner[data-right='true'] {
+    margin-right: var(--lm-chart-gutter-r, 40px);
+}
+
+.lm-chart-nav-svg {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+}
+
+.lm-chart-nav-line {
+    fill: none;
+    stroke-width: 1;
+    vector-effect: non-scaling-stroke;
+    opacity: 0.7;
+}
+
+/* dim the area outside the active window */
+.lm-chart-nav-mask {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    background: var(--lm-chart-surface); opacity: 0.62;
+    pointer-events: none;
+}
+
+.lm-chart-nav-win {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    box-sizing: border-box;
+    border: 1px solid var(--lm-chart-link, #3b82f6);
+    background: rgba(59, 130, 246, 0.08);
+    cursor: grab;
+}
+
+.lm-chart-nav-win:active {
+    cursor: grabbing;
+}
+
+.lm-chart-nav-handle {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    width: 8px;
+    background: var(--lm-chart-link, #3b82f6);
+    opacity: 0.85;
+    cursor: ew-resize;
+}
+
+.lm-chart-nav-handle[data-edge='l'] {
+    left: -1px;
+    border-radius: 3px 0 0 3px;
+}
+
+.lm-chart-nav-handle[data-edge='r'] {
+    right: -1px;
+    border-radius: 0 3px 3px 0;
+}
+
+/* ---- drilldown breadcrumb ---- */
+
+.lm-chart-crumbs {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 2px;
+    margin: 0 0 6px;
+    font-size: 12px;
+}
+
+.lm-chart-crumb {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    font: inherit;
+    font-size: 12px;
+    color: var(--lm-chart-muted);
+    background: none;
+    border: 0;
+    padding: 2px 4px;
+    border-radius: var(--lm-radius, 6px);
+}
+
+button.lm-chart-crumb {
+    cursor: pointer;
+    color: var(--lm-chart-link, #3b82f6);
+}
+
+button.lm-chart-crumb:hover {
+    background: var(--lm-chart-grid);
+}
+
+.lm-chart-crumb[aria-current='page'] {
+    color: var(--lm-chart-text);
+    font-weight: 600;
+}
+
+.lm-chart-crumb-sep {
+    color: var(--lm-chart-muted);
+    font-weight: 400;
+}
+
+/* ---- accessibility: visually-hidden data table (screen-reader source) ---- */
+
+.lm-chart-a11y {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    table-layout: fixed;
+    border-collapse: collapse;
+    padding: 0;
+    margin: -1px;
+    overflow: hidden;
+    clip: rect(0, 0, 0, 0);
+    white-space: nowrap;
+    border: 0;
+}
+
+.lm-chart-a11y caption {
+    width: 1px;
+    overflow: hidden;
+}
+
+.lm-chart-a11y th,
+.lm-chart-a11y td {
+    padding: 0;
+    overflow: hidden;
+}
+
+/* keyboard focus ring on interactive marks + legend */
+.lm-chart-legend-item:focus-visible,
+.lm-chart-bar:focus-visible,
+.lm-chart-slice:focus-visible,
+.lm-chart-dot:focus-visible {
+    outline: 2px solid var(--lm-border-outline, #2563eb);
+    outline-offset: 1px;
+}
+
+/* ---- continuous (datetime / linear) x-axis ---- */
+
+.lm-chart-xgrid {
+    position: absolute;
+    inset: 0 var(--lm-chart-pad-r) 0 var(--lm-chart-gutter);
+    pointer-events: none;
+}
+
+.lm-chart-vline {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    width: 0;
+    border-left: var(--lm-chart-xgrid-width, 1px) var(--lm-chart-xgrid-style, solid) var(--lm-chart-xgrid-color, var(--lm-chart-grid));
+}
+
+.lm-chart-xgrid[data-off='true'] .lm-chart-vline {
+    border-left-color: var(--lm-chart-xgrid-forced, transparent);
+}
+
+/* category lines (opt-in via a grid on the category axis): one line at
+   each slot boundary — the left edge of every column plus the right edge
+   of the column box (the cols also hold overlays, so no :last-*); rows
+   for horizontal bars */
+.lm-chart[data-xcatgrid='true'] .lm-chart-cols:not([data-orient='h']) > .lm-chart-col::before,
+.lm-chart[data-xcatgrid='true'] .lm-chart-cols:not([data-orient='h']):not([data-continuous='true'])::after {
+    content: '';
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    left: 0;
+    border-left: var(--lm-chart-xgrid-width, 1px) var(--lm-chart-xgrid-style, solid) var(--lm-chart-xgrid-color, var(--lm-chart-grid));
+    pointer-events: none;
+}
+
+.lm-chart[data-xcatgrid='true'] .lm-chart-cols:not([data-orient='h']):not([data-continuous='true'])::after {
+    left: auto;
+    right: 0;
+}
+
+.lm-chart[data-ycatgrid='true'] .lm-chart-cols[data-orient='h'] > .lm-chart-col::before,
+.lm-chart[data-ycatgrid='true'] .lm-chart-cols[data-orient='h']::after {
+    content: '';
+    position: absolute;
+    left: 0;
+    right: 0;
+    top: 0;
+    border-top: var(--lm-chart-ygrid-width, 1px) var(--lm-chart-ygrid-style, solid) var(--lm-chart-ygrid-color, var(--lm-chart-grid));
+    pointer-events: none;
+}
+
+.lm-chart[data-ycatgrid='true'] .lm-chart-cols[data-orient='h']::after {
+    top: auto;
+    bottom: 0;
+}
+
+.lm-chart-xtime {
+    flex: 0 0 auto;
+    position: relative;
+    height: 16px;
+    margin: 6px var(--lm-chart-pad-r) 0 var(--lm-chart-gutter);
+}
+
+.lm-chart-xtick {
+    position: absolute;
+    top: 0;
+}
+
+.lm-chart-xtick > span {
+    position: absolute;
+    left: 0;
+    transform: translateX(-50%);
+    white-space: nowrap;
+    font-size: var(--lm-chart-xlabels-size, 0.8em);
+    color: var(--lm-chart-xlabels-color, var(--lm-chart-axis));
+    font-family: var(--lm-chart-xlabels-family, inherit);
+    font-style: var(--lm-chart-xlabels-style, normal);
+    font-weight: var(--lm-chart-xlabels-weight, normal);
+}
+
+/* ---- empty / no-data placeholder ---- */
+
+.lm-chart-empty {
+    flex: 1;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: var(--lm-chart-muted);
+    font-size: 0.8em;
+    letter-spacing: 0.02em;
+}
+
+/* ---- pie ---- */
+
+.lm-chart-pie-core {
+    flex: 1;
+    min-height: 0;
+    min-width: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 8px 40px; /* room for external labels + leaders */
+    /* the drawing is a square as large as the room left: the smaller of
+       the width and the height (container units of this box) */
+    container-type: size;
+}
+
+/* square area that holds the svg + the HTML percentage labels */
+.lm-chart-pie-area {
+    position: relative;
+    height: 100%;
+    max-height: 320px;
+    aspect-ratio: 1 / 1;
+    flex: 0 1 auto;
+    width: min(100cqw, 100cqh, 320px);
+    height: min(100cqw, 100cqh, 320px);
+    overflow: visible; /* let leaders + outside labels spill past the circle */
+}
+
+/* sunburst labels live INSIDE the rings — no external-label padding, and
+   the disc tracks the container height instead of the 320px pie cap */
+.lm-chart[data-type='sunburst'] .lm-chart-pie-core {
+    padding: 8px 12px;
+}
+
+.lm-chart[data-type='sunburst'] .lm-chart-pie-area {
+    max-height: none;
+    max-width: 100%;
+}
+
+/* thin leader line from a small slice to its external label */
+.lm-chart-leader {
+    fill: none;
+    stroke: var(--lm-chart-axis);
+    stroke-width: 0.5;
+}
+
+.lm-chart-pie-olabel {
+    position: absolute;
+    transform: translate(0, -50%);
+    font-size: var(--lm-chart-values-size, 0.7em);
+    font-weight: var(--lm-chart-values-weight, bold);
+    color: var(--lm-chart-values-color, var(--lm-chart-text));
+    font-family: var(--lm-chart-values-family, inherit);
+    white-space: nowrap;
+    pointer-events: none;
+}
+
+/* left-side labels grow toward the left so they don't cross the pie */
+.lm-chart-pie-olabel[data-side='l'] {
+    transform: translate(-100%, -50%);
+}
+
+.lm-chart-pie {
+    display: block;
+    width: 100%;
+    height: 100%;
+    overflow: visible;
+}
+
+/* the pie's own drawing reaches past its circle (the connectors of the
+   outside labels): its canvas is 14% wider on every side, the circle
+   where it was, so a rasteriser that clips an svg to its box keeps them */
+.lm-chart-pie-wide {
+    position: absolute;
+    left: -14%;
+    top: -14%;
+    width: 128%;
+    height: 128%;
+}
+
+/* donut centre total */
+.lm-chart-donut-center {
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    transform: translate(-50%, -50%);
+    font-size: 1.1em;
+    font-weight: 700;
+    color: var(--lm-chart-text);
+    pointer-events: none;
+}
+
+/* percentage chip at mid-radius, identical size at any pie scale;
+   background/colour are set inline to invert against the slice */
+.lm-chart-pie-label {
+    position: absolute;
+    transform: translate(-50%, -50%);
+    font-size: var(--lm-chart-values-size, 0.7em);
+    font-weight: var(--lm-chart-values-weight, bold);
+    font-family: var(--lm-chart-values-family, inherit);
+    padding: 2px 7px;
+    border-radius: 4px;
+    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.15);
+    white-space: nowrap;
+    pointer-events: none;
+}
+
+/* slicelabels.position 'inside': the text on the slice itself, no chip */
+.lm-chart-pie-label[data-plain='true'] {
+    padding: 0;
+    box-shadow: none;
+    background: none;
+}
+
+.lm-chart-slice {
+    stroke: var(--lm-chart-surface);
+    stroke-width: 1;
+    transition: transform 0.12s ease;
+    transform-origin: 50% 50%;
+    cursor: default;
+}
+
+.lm-chart-slice:hover {
+    transform: scale(1.03);
+}
+
+
+.lm-chart-slice[data-dim='true'] {
+    opacity: 0.3;
+}
+
+/* ---- legend (shared) ---- */
+
+.lm-chart-legend {
+    flex: 0 0 auto;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px 16px;
+    justify-content: center;
+}
+
+/* placement: bottom (default) / top stack as a centered row */
+.lm-chart-content[data-legend='bottom'] .lm-chart-legend { margin-top: 14px; max-height: var(--lm-chart-legend-max, 64px); overflow-y: auto; }
+.lm-chart-content[data-legend='top'] .lm-chart-legend { margin-bottom: 14px; max-height: var(--lm-chart-legend-max, 64px); overflow-y: auto; }
+
+/* left / right: a centered vertical column beside the plot */
+.lm-chart-content[data-legend='left'] .lm-chart-legend,
+.lm-chart-content[data-legend='right'] .lm-chart-legend {
+    flex-direction: column;
+    flex-wrap: nowrap;
+    gap: 6px;
+    align-self: center;
+    justify-content: flex-start;
+    max-height: 100%;
+    max-width: var(--lm-chart-legend-max, none);
+    overflow-y: auto;
+}
+
+/* beside the plot with a width limit: a longer name ends in an ellipsis */
+.lm-chart-content[data-legend='left'] .lm-chart-legend-item,
+.lm-chart-content[data-legend='right'] .lm-chart-legend-item {
+    max-width: 100%;
+    min-width: 0;
+    flex: 0 0 auto;
+}
+
+.lm-chart-content[data-legend='left'] .lm-chart-legend-name,
+.lm-chart-content[data-legend='right'] .lm-chart-legend-name {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.lm-chart-content[data-legend='right'] .lm-chart-legend { margin-left: 20px; }
+.lm-chart-content[data-legend='left'] .lm-chart-legend { margin-right: 20px; }
+
+.lm-chart-legend-item {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    /* legend type: 0.8em bold */
+    font-size: var(--lm-chart-legend-size, 0.8em);
+    font-weight: var(--lm-chart-legend-weight, bold);
+    color: var(--lm-chart-legend-color, var(--lm-chart-text));
+    /* reset native <button> chrome */
+    margin: 0;
+    padding: 2px 4px;
+    border: 0;
+    background: none;
+    font-family: var(--lm-chart-legend-family, inherit);
+    font-style: var(--lm-chart-legend-style, normal);
+    cursor: pointer;
+    border-radius: var(--lm-radius, 6px);
+    transition: opacity 0.12s ease, background 0.12s ease;
+}
+
+.lm-chart-legend-item[data-static='true'] {
+    cursor: default;
+}
+
+.lm-chart-legend-item:hover {
+    background: var(--lm-background-color-highlight, rgba(0, 0, 0, 0.04));
+}
+
+/* toggled off: greyed and struck through */
+.lm-chart-legend-item[data-hidden='true'] {
+    opacity: 0.4;
+}
+
+.lm-chart-legend-item[data-hidden='true'] .lm-chart-legend-name {
+    text-decoration: line-through;
+}
+
+.lm-chart-legend-item[data-hidden='true'] .lm-chart-swatch {
+    background: var(--lm-border-color-highlight, #b6bbc2) !important;
+}
+
+/* hover-highlight: dim the entries that are NOT hovered */
+.lm-chart-legend-item[data-dim='true'] {
+    opacity: 0.35;
+}
+
+.lm-chart-swatch {
+    width: 11px;
+    height: 11px;
+    border-radius: var(--lm-radius, 6px);
+    flex: 0 0 auto;
+}
+
+/* scatter series: the swatch mirrors the marker shape */
+.lm-chart-swatch[data-shape='circle'] {
+    border-radius: 50%;
+}
+
+.lm-chart-swatch[data-shape='square'] {
+    border-radius: 1px;
+}
+
+.lm-chart-swatch[data-shape='diamond'] {
+    border-radius: 1px;
+    transform: rotate(45deg) scale(0.85);
+}
+
+.lm-chart-swatch[data-shape='triangle'] {
+    border-radius: 0;
+    clip-path: polygon(50% 0, 100% 100%, 0 100%);
+}
+
+/* line/area series: a short line swatch with a centre dot, not a square
+   (keeps the inline series colour as the bar background) */
+.lm-chart-swatch[data-line='true'] {
+    width: 16px;
+    height: 2px;
+    border-radius: 1px;
+    position: relative;
+    overflow: visible;
+}
+
+.lm-chart-swatch[data-line='true']::after {
+    content: '';
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: inherit;
+    transform: translate(-50%, -50%);
+}
+
+/* a line series with bordercolor: the line (and the dot's ring) take the
+   border colour, the dot keeps the fill colour — like its markers */
+.lm-chart-swatch[data-line='true'][data-dot='true']::after {
+    background: var(--lm-swatch-dot);
+    box-shadow: 0 0 0 1px var(--lm-swatch-line);
+}
+
+/* stroked shapes in the legend: the swatch itself (points), or the dot of
+   a line swatch (its ::after, with the x layer in ::before) */
+.lm-chart-swatch[data-shape='x']:not([data-line='true']),
+.lm-chart-swatch[data-shape='plus']:not([data-line='true']),
+.lm-chart-swatch[data-shape='dash']:not([data-line='true']),
+.lm-chart-swatch[data-shape='star']:not([data-line='true']) {
+    position: relative;
+    border-radius: 0;
+    background: none;
+    box-shadow: none;
+}
+
+.lm-chart-swatch[data-shape='plus']:not([data-line='true']),
+.lm-chart-swatch[data-shape='star']:not([data-line='true']),
+.lm-chart-swatch[data-shape='x']::before,
+.lm-chart-swatch[data-shape='star']::before,
+.lm-chart-swatch[data-line='true'][data-shape='plus']::after,
+.lm-chart-swatch[data-line='true'][data-shape='star']::after {
+    background: linear-gradient(var(--lm-mk-c), var(--lm-mk-c)) center / 100% var(--lm-mk-w) no-repeat,
+        linear-gradient(var(--lm-mk-c), var(--lm-mk-c)) center / var(--lm-mk-w) 100% no-repeat;
+}
+
+.lm-chart-swatch[data-shape='dash']:not([data-line='true']),
+.lm-chart-swatch[data-line='true'][data-shape='dash']::after {
+    background: linear-gradient(var(--lm-mk-c), var(--lm-mk-c)) center / 100% var(--lm-mk-w) no-repeat;
+}
+
+.lm-chart-swatch[data-shape='x']::before,
+.lm-chart-swatch[data-shape='star']::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    transform: rotate(45deg);
+}
+
+/* on a line swatch the shape replaces the centre dot (8px box) */
+.lm-chart-swatch[data-line='true'][data-shape='x']::after,
+.lm-chart-swatch[data-line='true'][data-shape='plus']::after,
+.lm-chart-swatch[data-line='true'][data-shape='dash']::after,
+.lm-chart-swatch[data-line='true'][data-shape='star']::after {
+    width: 8px;
+    height: 8px;
+    border-radius: 0;
+    box-shadow: none;
+}
+
+.lm-chart-swatch[data-line='true'][data-shape='x']::after {
+    background: none;
+}
+
+.lm-chart-swatch[data-line='true'][data-shape='x']::before,
+.lm-chart-swatch[data-line='true'][data-shape='star']::before {
+    inset: auto;
+    left: 50%;
+    top: 50%;
+    width: 8px;
+    height: 8px;
+    margin: -4px 0 0 -4px;
+}
+
+/* ---- cursor-following tooltip ---- */
+
+.lm-chart-tooltip {
+    position: absolute;
+    z-index: 5;
+    transform: translate(-50%, calc(-100% - 12px));
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    padding: 7px 10px;
+    background: var(--lm-chart-tip-bg);
+    color: var(--lm-chart-tip-text);
+    font-size: 0.8em;
+    line-height: 1.1;
+    white-space: nowrap;
+    border-radius: var(--lm-radius, 6px);
+    box-shadow: 0 4px 14px rgba(0, 0, 0, 0.18);
+    pointer-events: none;
+}
+
+/* tooltipcontainer 'body': a layer over the page, at the window's own
+   coordinates — no container of the chart can cut the tooltip */
+.lm-chart-tiplayer {
+    position: fixed;
+    left: 0;
+    top: 0;
+    width: 0;
+    height: 0;
+    z-index: 2147483000;
+    pointer-events: none;
+    --lm-chart-tip-bg: #1f2329;
+    --lm-chart-tip-text: #ffffff;
+}
+
+/* A tooltip is as wide as its text, up to --lm-chart-tip-max: a long title
+   or a long name continues on the next line (three at most, then an
+   ellipsis) instead of stretching the tooltip across the page. The figures
+   are never broken. */
+.lm-chart-tooltip {
+    width: max-content;
+    max-width: min(var(--lm-chart-tip-max, 300px), 90vw);
+    box-sizing: border-box;
+}
+
+.lm-chart-tip-title,
+.lm-chart-tip-name,
+.lm-chart-tip-note {
+    white-space: normal;
+    overflow-wrap: anywhere;
+    line-height: 1.25;
+}
+
+.lm-chart-tip-title,
+.lm-chart-tip-name {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 3;
+    line-clamp: 3;
+    overflow: hidden;
+}
+
+.lm-chart-tip-row {
+    align-items: flex-start;
+}
+
+.lm-chart-tip-row .lm-chart-tip-name {
+    flex: 1 1 auto;
+    min-width: 0;
+}
+
+.lm-chart-tip-row .lm-chart-tip-swatch {
+    margin-top: 0.2em;
+}
+
+.lm-chart-tip-row .lm-chart-tip-value {
+    flex: 0 0 auto;
+    white-space: nowrap;
+    line-height: 1.25;
+}
+
+.lm-chart-tip-title {
+    font-weight: 600;
+    margin-bottom: 2px;
+}
+
+.lm-chart-tooltip[data-custom='true'] {
+    white-space: pre-line;
+}
+
+.lm-chart-tip-row {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+}
+
+/* tooltipnote: a muted line under its row */
+.lm-chart-tip-note {
+    opacity: 0.75;
+    font-size: 0.92em;
+    padding-left: 15px;
+}
+
+/* push the value to the right when a name is present (shared tooltip) */
+.lm-chart-tip-row .lm-chart-tip-name {
+    margin-right: auto;
+    padding-right: 12px;
+}
+
+/* little arrow under the pill, pointing down at the cursor */
+.lm-chart-tooltip::after {
+    content: '';
+    position: absolute;
+    left: 50%;
+    top: 100%;
+    transform: translateX(-50%);
+    border: 5px solid transparent;
+    border-top-color: var(--lm-chart-tip-bg);
+}
+
+/* near the top edge: flip the pill below the cursor, arrow points up */
+.lm-chart-tooltip[data-below='true'] {
+    transform: translate(-50%, 12px);
+}
+
+.lm-chart-tooltip[data-below='true']::after {
+    top: auto;
+    bottom: 100%;
+    border-top-color: transparent;
+    border-bottom-color: var(--lm-chart-tip-bg);
+}
+
+.lm-chart-tip-swatch {
+    width: 9px;
+    height: 9px;
+    border-radius: var(--lm-radius, 6px);
+    flex: 0 0 auto;
+}
+
+.lm-chart-tip-name {
+    color: #d7dae0;
+}
+
+.lm-chart-tip-value {
+    font-weight: 600;
+}
+
+/* ---- lollipop (stem + dot per point) ---- */
+
+.lm-chart-loll {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    justify-content: center;
+    gap: 3px;
+}
+
+.lm-chart-loll-slot {
+    position: relative;
+    flex: 1 1 0;
+    min-width: 2px;
+    max-width: 28px;
+    height: 100%;
+}
+
+.lm-chart-loll-stem {
+    position: absolute;
+    left: 50%;
+    width: 2px;
+    transform: translateX(-50%);
+    opacity: 0.55;
+    transition: height 0.35s ease, bottom 0.35s ease, opacity 0.12s ease;
+}
+
+.lm-chart-loll-dot {
+    position: absolute;
+    left: 50%;
+    width: 9px;
+    height: 9px;
+    border-radius: 50%;
+    transform: translate(-50%, 50%);
+    cursor: default;
+    transition: bottom 0.35s ease, opacity 0.12s ease;
+}
+
+.lm-chart-loll-dot:hover {
+    filter: brightness(1.08);
+    box-shadow: 0 0 0 3px rgba(99, 110, 130, 0.15);
+}
+
+.lm-chart-loll-stem[data-dim='true'],
+.lm-chart-loll-dot[data-dim='true'] {
+    opacity: 0.2;
+}
+
+.lm-chart-loll-val {
+    position: absolute;
+    left: 50%;
+    bottom: 100%;
+    transform: translateX(-50%);
+    margin-bottom: 5px;
+    font-size: 0.7em;
+    font-weight: bold;
+    color: var(--lm-chart-text);
+    white-space: nowrap;
+    pointer-events: none;
+}
+
+/* ---- dumbbell (two dots joined by a thin connector) ---- */
+
+.lm-chart-dumbbell-link {
+    position: absolute;
+    left: 50%;
+    width: 2px;
+    transform: translateX(-50%);
+    background: var(--lm-chart-baseline);
+    opacity: 0.7;
+}
+
+.lm-chart-dumbbell-dot {
+    position: absolute;
+    left: 50%;
+    width: 10px;
+    height: 10px;
+    border-radius: 50%;
+    transform: translate(-50%, -50%);
+    border: 2px solid var(--lm-chart-surface);
+    box-sizing: border-box;
+}
+
+/* the low end reads as the muted "before" point */
+.lm-chart-dumbbell-dot[data-end='lo'] {
+    background: var(--lm-chart-axis);
+}
+
+/* ---- radial bar (concentric progress rings) ---- */
+
+.lm-chart-radial-track {
+    fill: none;
+    stroke: var(--lm-chart-grid);
+}
+
+.lm-chart-radial-arc {
+    fill: none;
+    stroke-linecap: round;
+    cursor: default;
+    transition: opacity 0.12s ease;
+}
+
+.lm-chart-radial-arc:hover {
+    filter: brightness(1.08);
+}
+
+.lm-chart-radial[data-dim='true'] {
+    opacity: 0.2;
+}
+
+/* a single ring is a progress circle → its % sits in the true centre */
+.lm-chart[data-type='radialbar'] .lm-chart-gauge-center {
+    top: 50%;
+}
+
+/* stacked polar segments join flush (round caps would overlap colours) */
+.lm-chart-radial-arc[data-stack='true'] {
+    stroke-linecap: butt;
+}
+
+/* category name at each ring's start (12 o'clock, anchored to the left) */
+/* thin leader connecting each category label to its ring start */
+.lm-chart-radial-lead {
+    stroke: var(--lm-chart-grid);
+    stroke-width: 0.4;
+}
+
+.lm-chart-radial-cat {
+    position: absolute;
+    transform: translate(-100%, -50%);
+    padding-right: 4px;
+    background: var(--lm-chart-surface);
+    font-size: 0.7em;
+    font-weight: bold;
+    color: var(--lm-chart-text);
+    white-space: nowrap;
+    pointer-events: none;
+}
+
+/* value-axis tick labels around the stacked polar rings */
+.lm-chart-radial-tick {
+    position: absolute;
+    transform: translate(-50%, -50%);
+    font-size: 0.7em;
+    color: var(--lm-chart-muted);
+    white-space: nowrap;
+    pointer-events: none;
+}
+
+/* ---- histogram (bar chart with touching bins) ---- */
+
+.lm-chart[data-type='histogram'] .lm-chart-stack {
+    gap: 0;
+    padding: 0; /* bins touch: no group padding */
+}
+
+.lm-chart[data-type='histogram'] .lm-chart-bar {
+    left: 1%;
+    right: 1%;
+    border-radius: 0;
+}
+
+/* ---- streamgraph (soft stacked ribbons around a midline) ---- */
+
+/* a hairline of surface colour separates the ribbons */
+.lm-chart-areafill[data-stream='true'] {
+    stroke: var(--lm-chart-surface);
+    stroke-width: 1px;
+    vector-effect: non-scaling-stroke;
+}
+
+/* ---- sankey (layered flows) ---- */
+
+.lm-chart-flow {
+    position: relative;
+    flex: 1;
+    min-height: 0;
+    width: 100%;
+    padding: 4px 0;
+    box-sizing: border-box;
+}
+
+.lm-chart-flowsvg {
+    width: 100%;
+    height: 100%;
+    display: block;
+}
+
+.lm-chart-sankey-link {
+    fill-opacity: 0.3;
+    transition: fill-opacity 0.12s ease;
+    cursor: default;
+}
+
+.lm-chart-sankey-link:hover {
+    fill-opacity: 0.55;
+}
+
+.lm-chart-sankey-node {
+    stroke: none;
+}
+
+.lm-chart-sankey-label {
+    position: absolute;
+    transform: translateY(-50%);
+    font-size: 10px;
+    color: var(--lm-chart-text);
+    white-space: nowrap;
+    pointer-events: none;
+}
+
+.lm-chart-sankey-label[data-side='l'] {
+    transform: translate(-100%, -50%);
+}
+
+/* ---- arc diagram (nodes on a baseline, arcs between) ---- */
+
+/* two stacked rows: the arc plot (flex:1) and a label row below it */
+.lm-chart-arcflow {
+    display: flex;
+    flex-direction: column;
+}
+
+.lm-chart-arc-plot {
+    position: relative;
+    flex: 1;
+    min-height: 0;
+}
+
+.lm-chart-arc-labels {
+    position: relative;
+    flex: 0 0 auto;
+}
+
+.lm-chart-arc-link {
+    fill: none;
+    stroke-linecap: round;
+    vector-effect: non-scaling-stroke; /* hairline px strokes, not scaled ribbons */
+    opacity: 0.5;
+    transition: opacity 0.12s ease;
+    cursor: default;
+}
+
+.lm-chart-arc-link:hover {
+    opacity: 0.85;
+}
+
+.lm-chart-arc-link[data-dim='true'] {
+    opacity: 0.08;
+}
+
+/* node dots are HTML spans (px-sized → stay round in the stretched svg) */
+.lm-chart-arc-node {
+    position: absolute;
+    transform: translate(-50%, -50%);
+    border-radius: 50%;
+    border: 1.5px solid var(--lm-chart-surface);
+    box-sizing: border-box;
+    cursor: default;
+    transition: opacity 0.12s ease;
+}
+
+.lm-chart-arc-node[data-dim='true'] {
+    opacity: 0.25;
+}
+
+/* rotated node labels in the label row (max-height set inline per node) */
+.lm-chart-arc-label {
+    position: absolute;
+    transform: translateX(-50%);
+    writing-mode: vertical-rl;
+    font-size: 0.7em;
+    color: var(--lm-chart-text);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    pointer-events: none;
+}
+
+.lm-chart-arc-label[data-on='true'] {
+    color: var(--lm-chart-link, #3b82f6);
+}
+
+/* ---- chord / dependency wheel ---- */
+
+.lm-chart-chord-arc {
+    cursor: default;
+}
+
+.lm-chart-chord-link {
+    fill-opacity: 0.35;
+    transition: fill-opacity 0.12s ease;
+    cursor: default;
+}
+
+.lm-chart-chord-link:hover {
+    fill-opacity: 0.65;
+}
+
+/* ---- sunburst (radial partition) ---- */
+
+.lm-chart-sun-cell {
+    stroke: var(--lm-chart-surface);
+    stroke-width: 0.4;
+    cursor: default;
+    transition: filter 0.12s ease;
+}
+
+.lm-chart-sun-cell:hover {
+    filter: brightness(1.08);
+}
+
+.lm-chart-sun-label {
+    position: absolute;
+    transform: translate(-50%, -50%);
+    font-size: 9px;
+    font-weight: 600;
+    white-space: nowrap;
+    pointer-events: none;
+}
+
+/* ---- icicle (rectangular partition) ---- */
+
+.lm-chart-icicle {
+    position: relative;
+    flex: 1;
+    min-height: 0;
+    width: 100%;
+}
+
+.lm-chart-icicle-tile {
+    position: absolute;
+    box-sizing: border-box;
+    border: 1px solid var(--lm-chart-surface);
+    border-radius: 2px;
+    overflow: hidden;
+    display: flex;
+    align-items: center;
+    padding: 0 6px;
+    font-size: 10px;
+    cursor: default;
+    transition: filter 0.12s ease;
+}
+
+.lm-chart-icicle-tile:hover {
+    filter: brightness(1.08);
+}
+
+.lm-chart-icicle-name {
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.lm-chart-icicle-val {
+    opacity: 0.75;
+    font-weight: 600;
+}
+
+/* ---- packed bubble ---- */
+
+/* translucent fill + solid series-colour border; the
+   colour/border come inline, the opacity treatment lives here */
+.lm-chart-pack {
+    stroke-width: 0.5;
+    fill-opacity: 0.5;
+    cursor: default;
+    transform-box: fill-box;
+    transform-origin: center;
+    transition: opacity 0.12s ease, fill-opacity 0.12s ease, transform 0.15s ease;
+}
+
+.lm-chart-pack:hover {
+    fill-opacity: 0.85;
+    transform: scale(1.05);
+}
+
+/* same-cluster highlight: siblings of the hovered bubble firm up */
+.lm-chart-pack[data-hot='true'] {
+    fill-opacity: 0.72;
+}
+
+.lm-chart-pack[data-dim='true'] {
+    opacity: 0.15;
+}
+
+.lm-chart-pack-label {
+    position: absolute;
+    transform: translate(-50%, -50%);
+    font-size: 9px;
+    font-weight: 600;
+    color: var(--lm-chart-text);
+    white-space: nowrap;
+    pointer-events: none;
+}
+
+/* ---- word cloud ---- */
+
+.lm-chart-cloud {
+    flex: 1;
+    min-height: 0;
+    min-width: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 8px;
+}
+
+.lm-chart-cloud-svg {
+    width: 100%;
+    height: 100%;
+}
+
+.lm-chart-cloud-word {
+    font-weight: 600;
+    cursor: default;
+    transition: opacity 0.12s ease;
+}
+
+.lm-chart-cloud-word:hover {
+    opacity: 0.7;
+}
+
+/* ---- entrance animation (data-animate, reduced-motion aware) ----
+   One language for every chart: the marks are REVEALED from where they
+   start (a bar from its baseline, a line from its first point, a pie from
+   twelve o'clock), each a moment after the one before it, on one easing
+   curve that lands softly; the numbers appear once their mark is there.
+   Nothing is scaled, so nothing is ever drawn squashed on its way in. */
+
+.lm-chart {
+    --lm-chart-ease: cubic-bezier(0.4, 0, 0.2, 1);
+    --lm-chart-in: 1.2s;
+    /* the delay between two neighbours, and the neighbour past which they come in together */
+    /* (0: all the bars rise together; a few ms makes them follow one another) */
+    --lm-chart-stagger: 0ms;
+    --lm-chart-stagger-max: 16;
+}
+
+@keyframes lm-chart-reveal-up { from { clip-path: inset(100% 0 0 0); } to { clip-path: inset(0 0 0 0); } }
+@keyframes lm-chart-reveal-down { from { clip-path: inset(0 0 100% 0); } to { clip-path: inset(0 0 0 0); } }
+@keyframes lm-chart-reveal-right { from { clip-path: inset(0 100% 0 0); } to { clip-path: inset(0 0 0 0); } }
+@keyframes lm-chart-reveal-left { from { clip-path: inset(0 0 0 100%); } to { clip-path: inset(0 0 0 0); } }
+@keyframes lm-chart-appear { from { opacity: 0; } to { opacity: 1; } }
+@keyframes lm-chart-rise { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+
+/* bars: revealed from their baseline, column after column. While a bar
+   comes in, its clip also hides its number, which then appears by itself. */
+.lm-chart[data-animate='true'] .lm-chart-bar {
+    animation: lm-chart-reveal-up var(--lm-chart-in) var(--lm-chart-ease) backwards;
+    animation-delay: calc(min(var(--lm-i, 0), var(--lm-chart-stagger-max)) * var(--lm-chart-stagger));
+}
+
+.lm-chart[data-animate='true'] .lm-chart-bar[data-neg='true'] { animation-name: lm-chart-reveal-down; }
+.lm-chart[data-animate='true'] .lm-chart-bar[data-orient='h'] { animation-name: lm-chart-reveal-right; }
+.lm-chart[data-animate='true'] .lm-chart-bar[data-orient='h'][data-neg='true'] { animation-name: lm-chart-reveal-left; }
+
+/* a stack comes in as ONE bar: the whole stack is revealed from the axis
+   (its segments growing each from its own base would slide over one another) */
+.lm-chart[data-animate='true'] .lm-chart-stack[data-stacked='true']:not([data-dual='true']) {
+    animation: lm-chart-reveal-up var(--lm-chart-in) var(--lm-chart-ease) backwards;
+    animation-delay: calc(min(var(--lm-i, 0), var(--lm-chart-stagger-max)) * var(--lm-chart-stagger));
+}
+
+.lm-chart[data-animate='true'] .lm-chart-stack[data-stacked='true'][data-orient='h']:not([data-dual='true']) {
+    animation-name: lm-chart-reveal-right;
+}
+
+.lm-chart[data-animate='true'] .lm-chart-stack[data-stacked='true']:not([data-dual='true']) .lm-chart-bar {
+    animation: none;
+}
+
+.lm-chart[data-animate='true'] .lm-chart-value,
+.lm-chart[data-animate='true'] .lm-chart-stacktotal,
+.lm-chart[data-animate='true'] .lm-chart-headcell {
+    animation: lm-chart-appear 0.35s ease-out backwards;
+    animation-delay: calc(1s + min(var(--lm-i, 0), var(--lm-chart-stagger-max)) * var(--lm-chart-stagger));
+}
+
+/* lines and areas: drawn from left to right; their points and numbers follow */
+.lm-chart[data-animate='true'] .lm-chart-linesvg {
+    animation: lm-chart-reveal-right 1.5s cubic-bezier(0.65, 0, 0.35, 1) backwards;
+}
+
+.lm-chart[data-animate='true'] .lm-chart-marker,
+.lm-chart[data-animate='true'] .lm-chart-point-label,
+.lm-chart[data-animate='true'] .lm-chart-line-endlabel {
+    animation: lm-chart-appear 0.4s ease-out 1.2s backwards;
+}
+
+/* pie and donut: swept in from twelve o'clock (where the angle can be
+   animated; elsewhere the pie is simply there); the labels follow */
+@property --lm-chart-sweep {
+    syntax: '<angle>';
+    inherits: false;
+    initial-value: 360deg;
+}
+
+@keyframes lm-chart-sweep { from { --lm-chart-sweep: 0deg; } to { --lm-chart-sweep: 360deg; } }
+
+.lm-chart[data-type='pie'][data-animate='true'] .lm-chart-pie {
+    -webkit-mask: conic-gradient(#000 var(--lm-chart-sweep), transparent 0);
+    mask: conic-gradient(#000 var(--lm-chart-sweep), transparent 0);
+    animation: lm-chart-sweep 1.3s cubic-bezier(0.65, 0, 0.35, 1) backwards;
+}
+
+.lm-chart[data-animate='true'] .lm-chart-pie-label,
+.lm-chart[data-animate='true'] .lm-chart-pie-olabel,
+.lm-chart[data-animate='true'] .lm-chart-donut-center {
+    animation: lm-chart-appear 0.4s ease-out 1.1s backwards;
+}
+
+/* gauge: its arc is drawn from the minimum to the value; the number follows */
+@keyframes lm-chart-draw { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
+
+.lm-chart[data-animate='true'] .lm-chart-gauge-arc {
+    stroke-dasharray: 1;
+    animation: lm-chart-draw 1.3s var(--lm-chart-ease) backwards;
+}
+
+.lm-chart[data-animate='true'] .lm-chart-gauge-center {
+    animation: lm-chart-appear 0.4s ease-out 0.35s backwards;
+}
+
+/* radar: the web is there; the shapes fade in over it */
+.lm-chart[data-animate='true'] .lm-chart-radar-area,
+.lm-chart[data-animate='true'] .lm-chart-radar-fill {
+    animation: lm-chart-appear 0.9s ease-out backwards;
+}
+
+/* funnel, treemap, heatmap, flows: their pieces settle in, top to bottom */
+.lm-chart[data-animate='true'] .lm-chart-funnel-seg,
+.lm-chart[data-animate='true'] .lm-chart-funnel-label {
+    animation: lm-chart-rise 0.8s var(--lm-chart-ease) backwards;
+}
+
+.lm-chart[data-animate='true'] .lm-chart-funnel-seg:nth-child(2), .lm-chart[data-animate='true'] .lm-chart-funnel-label:nth-of-type(2) { animation-delay: 70ms; }
+.lm-chart[data-animate='true'] .lm-chart-funnel-seg:nth-child(3), .lm-chart[data-animate='true'] .lm-chart-funnel-label:nth-of-type(3) { animation-delay: 140ms; }
+.lm-chart[data-animate='true'] .lm-chart-funnel-seg:nth-child(4), .lm-chart[data-animate='true'] .lm-chart-funnel-label:nth-of-type(4) { animation-delay: 210ms; }
+.lm-chart[data-animate='true'] .lm-chart-funnel-seg:nth-child(n + 5), .lm-chart[data-animate='true'] .lm-chart-funnel-label:nth-of-type(n + 5) { animation-delay: 280ms; }
+
+.lm-chart[data-animate='true'] .lm-chart-treemap,
+.lm-chart[data-animate='true'] .lm-chart-heat-grid,
+.lm-chart[data-animate='true'] .lm-chart-flow,
+.lm-chart[data-animate='true'] .lm-chart-network-scene,
+.lm-chart[data-animate='true'] .lm-chart-scatter {
+    animation: lm-chart-appear 0.9s ease-out backwards;
+}
+
+/* packed bubble: each bubble pops in with a springy stagger (delay comes
+   inline per bubble) instead of the whole-svg pie spin */
+@keyframes lm-chart-pack-in {
+    from { transform: scale(0); opacity: 0; }
+}
+
+.lm-chart[data-type='packedbubble'][data-animate='true'] .lm-chart-pie {
+    animation: none;
+}
+
+.lm-chart[data-animate='true'] .lm-chart-pack {
+    animation: lm-chart-pack-in 0.55s cubic-bezier(0.34, 1.56, 0.64, 1) backwards;
+}
+
+.lm-chart[data-animate='true'] .lm-chart-cloud-svg {
+    animation: lm-chart-appear 0.5s ease-out;
+}
+
+/* ----- pictogram / isotype / waffle ----- */
+.lm-chart-picto-block {
+    /* the muted (unfilled) glyph colour; the filled copy is inline per row */
+    --lm-chart-picto-muted: var(--lm-border-color-light, #d7dbe0);
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    align-items: center; /* centre the block in the plot area */
+    height: 100%;
+    padding: 0.4em 0;
+    box-sizing: border-box;
+}
+/* rows live in a fit-content wrapper so the BLOCK centres as one unit
+   while the rows stay left-aligned to each other inside it */
+.lm-chart-picto-inner {
+    display: flex;
+    flex-direction: column;
+    gap: 0.9em;
+    max-width: 100%;
+}
+.lm-chart-picto-row {
+    display: flex;
+    align-items: center;
+    gap: 1em;
+    cursor: default;
+}
+.lm-chart-picto-meta {
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    min-width: 3.4em;
+    line-height: 1.1;
+}
+.lm-chart-picto-value {
+    font-size: 1.7em;
+    font-weight: 700;
+}
+.lm-chart-picto-name {
+    font-size: 0.8em;
+    color: var(--lm-chart-muted);
+}
+.lm-chart-picto-grid {
+    display: grid;
+    gap: 0.28em;
+    max-width: 100%;
+}
+
+/* waffle: one palette-partitioned grid per series, side by side */
+.lm-chart-waffle-block {
+    flex-direction: row;
+    flex-wrap: wrap;
+    align-content: center;
+    gap: 1.4em 2.4em;
+}
+.lm-chart-waffle {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 0.7em;
+    min-width: 0;
+}
+.lm-chart-waffle-cell {
+    display: block;
+    cursor: default;
+}
+.lm-chart-waffle-name {
+    font-size: 0.85em;
+    font-weight: 600;
+    color: var(--lm-chart-text);
+}
+.lm-chart-picto {
+    display: block; /* grid items blockify, but the waffle wraps cells */
+    position: relative;
+    width: 100%;
+    aspect-ratio: 1;
+}
+.lm-chart-picto-svg {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    display: block;
+}
+.lm-chart-picto-svg path {
+    fill: var(--lm-chart-picto-muted);
+}
+/* the filled copy: a bottom-anchored clip window (height = fill fraction)
+   over a full-size glyph, so the colour rises from the bottom like liquid */
+.lm-chart-picto-fill {
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    overflow: hidden;
+}
+.lm-chart-picto-fill .lm-chart-picto-svg {
+    inset: auto auto 0 0;
+    width: 100%;
+    height: auto;
+    aspect-ratio: 1;
+}
+.lm-chart[data-animate='true'] .lm-chart-picto-fill {
+    animation: lm-chart-appear 0.5s ease-out;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .lm-chart-bar,
+    .lm-chart-stack,
+    .lm-chart-value,
+    .lm-chart-stacktotal,
+    .lm-chart-headcell,
+    .lm-chart-linesvg,
+    .lm-chart-marker,
+    .lm-chart-point-label,
+    .lm-chart-line-endlabel,
+    .lm-chart-pie-label,
+    .lm-chart-pie-olabel,
+    .lm-chart-donut-center,
+    .lm-chart-gauge-arc,
+    .lm-chart-gauge-center,
+    .lm-chart-radar-area,
+    .lm-chart-radar-fill,
+    .lm-chart-funnel-seg,
+    .lm-chart-funnel-label,
+    .lm-chart-treemap,
+    .lm-chart-heat-grid,
+    .lm-chart-flow,
+    .lm-chart-network-scene,
+    .lm-chart-pie,
+    .lm-chart-lineoverlay,
+    .lm-chart-scatter,
+    .lm-chart-pack,
+    .lm-chart-cloud-svg,
+    .lm-chart-picto-fill {
+        animation: none !important;
+        transition: filter 0.12s ease !important;
+    }
+}
+
+/* ---- network ---- */
+
+.lm-chart-network {
+    flex: 1;
+    min-width: 0;
+    min-height: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.lm-chart-network-scene {
+    position: relative;
+    width: 100%;
+    max-height: 100%;
+    aspect-ratio: 160 / 100;
+}
+
+.lm-chart-network-svg {
+    display: block;
+    width: 100%;
+    height: 100%;
+    overflow: visible;
+}
+
+.lm-chart-network-link {
+    stroke: var(--lm-chart-muted);
+    stroke-opacity: 0.45;
+    stroke-linecap: round;
+    transition: opacity 0.12s ease;
+}
+
+.lm-chart-network-node {
+    stroke: var(--lm-chart-surface);
+    stroke-width: 0.5;
+    cursor: default;
+    transition: opacity 0.12s ease;
+}
+
+.lm-chart-network-link[data-dim='true'],
+.lm-chart-network-node[data-dim='true'] {
+    opacity: 0.2;
+}
+
+.lm-chart-network-label {
+    position: absolute;
+    transform: translate(-50%, 0);
+    font-size: var(--lm-chart-values-size, 0.7em);
+    font-weight: var(--lm-chart-values-weight, 600);
+    color: var(--lm-chart-values-color, var(--lm-chart-text));
+    white-space: nowrap;
+    pointer-events: none;
+    text-shadow: 0 0 3px var(--lm-chart-surface), 0 0 3px var(--lm-chart-surface);
+}
+
+/* tooltipformat returning { html }: the markup lays itself out */
+.lm-chart-tooltip[data-html='true'] {
+    white-space: normal;
+    text-align: left;
+}

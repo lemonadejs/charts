@@ -1,0 +1,666 @@
+{
+    "component": "charts",
+    "pass": true,
+    "checks": [
+        {
+            "name": "mounts with defaults",
+            "pass": true
+        },
+        {
+            "name": "prop type",
+            "pass": true
+        },
+        {
+            "name": "prop type (live state)",
+            "pass": true
+        },
+        {
+            "name": "prop series",
+            "pass": true
+        },
+        {
+            "name": "prop series (live state)",
+            "pass": true
+        },
+        {
+            "name": "prop categories",
+            "pass": true
+        },
+        {
+            "name": "prop categories (live state)",
+            "pass": true
+        },
+        {
+            "name": "prop title",
+            "pass": true
+        },
+        {
+            "name": "prop title (live state)",
+            "pass": true
+        },
+        {
+            "name": "prop titleposition",
+            "pass": true
+        },
+        {
+            "name": "prop titleposition (live state)",
+            "pass": true
+        },
+        {
+            "name": "prop subtitle",
+            "pass": true
+        },
+        {
+            "name": "prop subtitle (live state)",
+            "pass": true
+        },
+        {
+            "name": "prop legendtitle",
+            "pass": true
+        },
+        {
+            "name": "prop legendtitle (live state)",
+            "pass": true
+        },
+        {
+            "name": "prop xtype",
+            "pass": true
+        },
+        {
+            "name": "prop xtype (live state)",
+            "pass": true
+        },
+        {
+            "name": "prop xformat",
+            "pass": true
+        },
+        {
+            "name": "prop xformat (live state)",
+            "pass": true
+        },
+        {
+            "name": "prop xtitle",
+            "pass": true
+        },
+        {
+            "name": "prop xtitle (live state)",
+            "pass": true
+        },
+        {
+            "name": "prop ytitle",
+            "pass": true
+        },
+        {
+            "name": "prop ytitle (live state)",
+            "pass": true
+        },
+        {
+            "name": "prop y2title",
+            "pass": true
+        },
+        {
+            "name": "prop y2title (live state)",
+            "pass": true
+        },
+        {
+            "name": "prop xaxis",
+            "pass": true
+        },
+        {
+            "name": "prop xaxis (live state)",
+            "pass": true
+        },
+        {
+            "name": "prop yaxis",
+            "pass": true
+        },
+        {
+            "name": "prop yaxis (live state)",
+            "pass": true
+        },
+        {
+            "name": "prop y2axis",
+            "pass": true
+        },
+        {
+            "name": "prop y2axis (live state)",
+            "pass": true
+        },
+        {
+            "name": "prop x2axis",
+            "pass": true
+        },
+        {
+            "name": "prop x2axis (live state)",
+            "pass": true
+        },
+        {
+            "name": "prop raxis",
+            "pass": true
+        },
+        {
+            "name": "prop raxis (live state)",
+            "pass": true
+        },
+        {
+            "name": "prop fillopacity",
+            "pass": true
+        },
+        {
+            "name": "prop fillopacity (live state)",
+            "pass": true
+        },
+        {
+            "name": "prop markers",
+            "pass": true
+        },
+        {
+            "name": "prop markers (live state)",
+            "pass": true
+        },
+        {
+            "name": "prop smooth",
+            "pass": true
+        },
+        {
+            "name": "prop smooth (live state)",
+            "pass": true
+        },
+        {
+            "name": "prop step",
+            "pass": true
+        },
+        {
+            "name": "prop step (live state)",
+            "pass": true
+        },
+        {
+            "name": "prop area",
+            "pass": true
+        },
+        {
+            "name": "prop area (live state)",
+            "pass": true
+        },
+        {
+            "name": "prop toolbar",
+            "pass": true
+        },
+        {
+            "name": "prop toolbar (live state)",
+            "pass": true
+        },
+        {
+            "name": "prop zoom",
+            "pass": true
+        },
+        {
+            "name": "prop zoom (live state)",
+            "pass": true
+        },
+        {
+            "name": "prop navigator",
+            "pass": true
+        },
+        {
+            "name": "prop navigator (live state)",
+            "pass": true
+        },
+        {
+            "name": "prop sparkline",
+            "pass": true
+        },
+        {
+            "name": "prop sparkline (live state)",
+            "pass": true
+        },
+        {
+            "name": "prop gridlines",
+            "pass": true
+        },
+        {
+            "name": "prop gridlines (live state)",
+            "pass": true
+        },
+        {
+            "name": "prop valueprefix",
+            "pass": true
+        },
+        {
+            "name": "prop valueprefix (live state)",
+            "pass": true
+        },
+        {
+            "name": "prop valuesuffix",
+            "pass": true
+        },
+        {
+            "name": "prop valuesuffix (live state)",
+            "pass": true
+        },
+        {
+            "name": "prop labelrotation",
+            "pass": true
+        },
+        {
+            "name": "prop labelrotation (live state)",
+            "pass": true
+        },
+        {
+            "name": "prop legend",
+            "pass": true
+        },
+        {
+            "name": "prop legend (live state)",
+            "pass": true
+        },
+        {
+            "name": "prop legendposition",
+            "pass": true
+        },
+        {
+            "name": "prop legendposition (live state)",
+            "pass": true
+        },
+        {
+            "name": "prop labels",
+            "pass": true
+        },
+        {
+            "name": "prop labels (live state)",
+            "pass": true
+        },
+        {
+            "name": "prop endlabels",
+            "pass": true
+        },
+        {
+            "name": "prop endlabels (live state)",
+            "pass": true
+        },
+        {
+            "name": "prop horizontal",
+            "pass": true
+        },
+        {
+            "name": "prop horizontal (live state)",
+            "pass": true
+        },
+        {
+            "name": "prop mirror",
+            "pass": true
+        },
+        {
+            "name": "prop mirror (live state)",
+            "pass": true
+        },
+        {
+            "name": "prop tooltip",
+            "pass": true
+        },
+        {
+            "name": "prop tooltip (live state)",
+            "pass": true
+        },
+        {
+            "name": "prop sharedtooltip",
+            "pass": true
+        },
+        {
+            "name": "prop sharedtooltip (live state)",
+            "pass": true
+        },
+        {
+            "name": "prop animate",
+            "pass": true
+        },
+        {
+            "name": "prop animate (live state)",
+            "pass": true
+        },
+        {
+            "name": "prop stackmode",
+            "pass": true
+        },
+        {
+            "name": "prop stackmode (live state)",
+            "pass": true
+        },
+        {
+            "name": "prop innerradius",
+            "pass": true
+        },
+        {
+            "name": "prop innerradius (live state)",
+            "pass": true
+        },
+        {
+            "name": "prop borderradius",
+            "pass": true
+        },
+        {
+            "name": "prop borderradius (live state)",
+            "pass": true
+        },
+        {
+            "name": "prop ymin",
+            "pass": true
+        },
+        {
+            "name": "prop ymin (live state)",
+            "pass": true
+        },
+        {
+            "name": "prop ymax",
+            "pass": true
+        },
+        {
+            "name": "prop ymax (live state)",
+            "pass": true
+        },
+        {
+            "name": "prop ylog",
+            "pass": true
+        },
+        {
+            "name": "prop ylog (live state)",
+            "pass": true
+        },
+        {
+            "name": "prop ystep",
+            "pass": true
+        },
+        {
+            "name": "prop ystep (live state)",
+            "pass": true
+        },
+        {
+            "name": "prop yreverse",
+            "pass": true
+        },
+        {
+            "name": "prop yreverse (live state)",
+            "pass": true
+        },
+        {
+            "name": "prop xmin",
+            "pass": true
+        },
+        {
+            "name": "prop xmin (live state)",
+            "pass": true
+        },
+        {
+            "name": "prop xmax",
+            "pass": true
+        },
+        {
+            "name": "prop xmax (live state)",
+            "pass": true
+        },
+        {
+            "name": "prop bins",
+            "pass": true
+        },
+        {
+            "name": "prop bins (live state)",
+            "pass": true
+        },
+        {
+            "name": "prop binwidth",
+            "pass": true
+        },
+        {
+            "name": "prop binwidth (live state)",
+            "pass": true
+        },
+        {
+            "name": "prop plotlines",
+            "pass": true
+        },
+        {
+            "name": "prop plotlines (live state)",
+            "pass": true
+        },
+        {
+            "name": "prop plotbands",
+            "pass": true
+        },
+        {
+            "name": "prop plotbands (live state)",
+            "pass": true
+        },
+        {
+            "name": "prop annotations",
+            "pass": true
+        },
+        {
+            "name": "prop annotations (live state)",
+            "pass": true
+        },
+        {
+            "name": "prop palette",
+            "pass": true
+        },
+        {
+            "name": "prop palette (live state)",
+            "pass": true
+        },
+        {
+            "name": "prop colors",
+            "pass": true
+        },
+        {
+            "name": "prop colors (live state)",
+            "pass": true
+        },
+        {
+            "name": "prop height",
+            "pass": true
+        },
+        {
+            "name": "prop height (live state)",
+            "pass": true
+        },
+        {
+            "name": "prop icon",
+            "pass": true
+        },
+        {
+            "name": "prop icon (live state)",
+            "pass": true
+        },
+        {
+            "name": "prop columns",
+            "pass": true
+        },
+        {
+            "name": "prop columns (live state)",
+            "pass": true
+        },
+        {
+            "name": "prop iconcount",
+            "pass": true
+        },
+        {
+            "name": "prop iconcount (live state)",
+            "pass": true
+        },
+        {
+            "name": "prop total",
+            "pass": true
+        },
+        {
+            "name": "prop total (live state)",
+            "pass": true
+        },
+        {
+            "name": "prop valueformat",
+            "pass": true
+        },
+        {
+            "name": "prop valueformat (live state)",
+            "pass": true
+        },
+        {
+            "name": "prop compact",
+            "pass": true
+        },
+        {
+            "name": "prop compact (live state)",
+            "pass": true
+        },
+        {
+            "name": "prop thousands",
+            "pass": true
+        },
+        {
+            "name": "prop thousands (live state)",
+            "pass": true
+        },
+        {
+            "name": "prop decimals",
+            "pass": true
+        },
+        {
+            "name": "prop decimals (live state)",
+            "pass": true
+        },
+        {
+            "name": "prop tooltipformat",
+            "pass": true
+        },
+        {
+            "name": "prop tooltipformat (live state)",
+            "pass": true
+        },
+        {
+            "name": "prop tooltipvalueformat",
+            "pass": true
+        },
+        {
+            "name": "prop tooltipvalueformat (live state)",
+            "pass": true
+        },
+        {
+            "name": "prop labeloverlap",
+            "pass": true
+        },
+        {
+            "name": "prop labeloverlap (live state)",
+            "pass": true
+        },
+        {
+            "name": "prop tooltipcontainer",
+            "pass": true
+        },
+        {
+            "name": "prop tooltipcontainer (live state)",
+            "pass": true
+        },
+        {
+            "name": "prop tooltipnote",
+            "pass": true
+        },
+        {
+            "name": "prop tooltipnote (live state)",
+            "pass": true
+        },
+        {
+            "name": "prop labelfont",
+            "pass": true
+        },
+        {
+            "name": "prop labelfont (live state)",
+            "pass": true
+        },
+        {
+            "name": "prop headerrow",
+            "pass": true
+        },
+        {
+            "name": "prop headerrow (live state)",
+            "pass": true
+        },
+        {
+            "name": "prop stacktotals",
+            "pass": true
+        },
+        {
+            "name": "prop stacktotals (live state)",
+            "pass": true
+        },
+        {
+            "name": "prop totalformat",
+            "pass": true
+        },
+        {
+            "name": "prop totalformat (live state)",
+            "pass": true
+        },
+        {
+            "name": "prop stackreverse",
+            "pass": true
+        },
+        {
+            "name": "prop stackreverse (live state)",
+            "pass": true
+        },
+        {
+            "name": "prop slicelabels",
+            "pass": true
+        },
+        {
+            "name": "prop slicelabels (live state)",
+            "pass": true
+        },
+        {
+            "name": "prop gauge",
+            "pass": true
+        },
+        {
+            "name": "prop gauge (live state)",
+            "pass": true
+        },
+        {
+            "name": "prop colorstops",
+            "pass": true
+        },
+        {
+            "name": "prop colorstops (live state)",
+            "pass": true
+        },
+        {
+            "name": "prop coloraxis",
+            "pass": true
+        },
+        {
+            "name": "prop coloraxis (live state)",
+            "pass": true
+        },
+        {
+            "name": "prop drilldown",
+            "pass": true
+        },
+        {
+            "name": "prop drilldown (live state)",
+            "pass": true
+        },
+        {
+            "name": "event onpointclick",
+            "pass": true
+        },
+        {
+            "name": "event onlegendclick",
+            "pass": true
+        },
+        {
+            "name": "event ondrilldown",
+            "pass": true
+        },
+        {
+            "name": "event ondrillup",
+            "pass": true
+        }
+    ]
+}

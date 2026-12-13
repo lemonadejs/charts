@@ -1,0 +1,78 @@
+{
+    "name": "@lemonadejs/charts",
+    "version": "6.0.1",
+    "description": "LemonadeJS charts block — 35 chart types from one data definition, responsive with no resize code.",
+    "license": "MIT",
+    "homepage": "https://lemonadejs.com/charts/",
+    "repository": {
+        "type": "git",
+        "url": "https://github.com/lemonadejs/charts.git"
+    },
+    "bugs": {
+        "url": "https://github.com/lemonadejs/charts/issues"
+    },
+    "keywords": [
+        "charts",
+        "chart",
+        "svg",
+        "dataviz",
+        "lemonadejs",
+        "react",
+        "web-components",
+        "accessible"
+    ],
+    "main": "dist/index.js",
+    "module": "dist/index.mjs",
+    "types": "dist/index.d.ts",
+    "exports": {
+        ".": {
+            "types": "./dist/index.d.ts",
+            "import": "./dist/index.mjs",
+            "require": "./dist/index.js"
+        },
+        "./style.css": "./dist/style.css",
+        "./contract.json": "./contract.json",
+        "./react": {
+            "types": "./dist/react.d.ts",
+            "import": "./dist/react.mjs",
+            "require": "./dist/react.js"
+        }
+    },
+    "sideEffects": [
+        "**/*.css"
+    ],
+    "files": [
+        "dist",
+        "contract.json",
+        "verify.json"
+    ],
+    "scripts": {
+        "build": "node scripts/build.js && node scripts/docs.js",
+        "test": "vitest run",
+        "test:watch": "vitest",
+        "typecheck": "tsc --noEmit",
+        "dev": "node scripts/dev.js",
+        "docs": "node scripts/docs.js",
+        "prepublishOnly": "npm run typecheck && npm test && npm run build"
+    },
+    "peerDependencies": {
+        "lemonadejs": "^6.0.0",
+        "react": ">=18"
+    },
+    "peerDependenciesMeta": {
+        "react": {
+            "optional": true
+        }
+    },
+    "devDependencies": {
+        "@types/node": "^26.1.0",
+        "@types/react": "^18.3.31",
+        "esbuild": "^0.24.0",
+        "jsdom": "^22.0.0",
+        "lemonadejs": "^6.0.0",
+        "react": "^18.3.1",
+        "react-dom": "^18.3.1",
+        "typescript": "^5.6.0",
+        "vitest": "^2.1.0"
+    }
+}
