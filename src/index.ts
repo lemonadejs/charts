@@ -365,7 +365,7 @@ export const Charts = component('charts', {
     animate: true,           // CSS entrance/update animation (reduced-motion aware)
     stackmode: 'normal',     // stackedbar only: 'normal' | 'percent' (100%-stacked; a line/area series on the same axis plots its raw values on the 0–100% scale, e.g. a % target; put other values on the right axis)
     innerradius: 0,          // pie: donut hole as a fraction (0–0.9) or percent (10–90); ring thickness = radius × (1 − innerradius)
-    borderradius: null,      // corner rounding: donut segment corners / heatmap cells; default = subtle per-type value
+    borderradius: null,      // corner rounding: donut segment corners (square by default) / heatmap cells
     ymin: Number,            // bar/stacked: force the y-axis lower bound (auto if unset)
     ymax: Number,            // bar/stacked: force the y-axis upper bound (auto if unset)
     ylog: false,             // logarithmic y-axis (positive values only)

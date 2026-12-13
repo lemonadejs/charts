@@ -3640,3 +3640,27 @@ describe('components/charts — reported issues #63–#75', () => {
         expect(styleN(h.query('.lm-chart-anno')!)).toContain('left:62.5%'); // drawn mirrored
     });
 });
+
+describe('components/charts — donut corners', () => {
+    let handle: ReturnType<typeof t> | null = null;
+    afterEach(() => { handle?.unmount(); handle = null; });
+    // a rounded corner is a small 'A q q 0 0 1' arc; a square segment has
+    // exactly two arcs (outer and inner)
+    const arcs = (d: string | null): number => (d || '').split(' A ').length - 1;
+
+    it('donut segments are square-cornered by default; borderradius rounds them', () => {
+        const series = [{ data: [{ name: 'A', value: 3 }, { name: 'B', value: 2 }, { name: 'C', value: 1 }] }];
+        handle = t(Chart, { type: 'pie', innerradius: 0.6, series });
+        expect(handle.queryAll('path.lm-chart-slice').map((p) => arcs(p.getAttribute('d')))).toEqual([2, 2, 2]);
+        handle.unmount();
+        handle = t(Chart, { type: 'pie', innerradius: 0.6, borderradius: 6, series });
+        expect(handle.queryAll('path.lm-chart-slice').every((p) => arcs(p.getAttribute('d')) === 6)).toBe(true);
+    });
+
+    it('a square inner ring stays inside the outer ring', () => {
+        const series = [{ name: 'a', data: [1, 1, 2] }, { name: 'b', data: [3, 1, 1] }];
+        handle = t(Chart, { type: 'pie', innerradius: 0.5, series });
+        const slices = handle.queryAll('path.lm-chart-slice');
+        for (const p of slices.slice(3)) expect(p.getAttribute('d')).not.toContain('A 49 49');
+    });
+});

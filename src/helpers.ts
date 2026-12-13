@@ -340,14 +340,14 @@ export const wedge = (start: number, end: number, r = R): string => {
     return `M 50 50 L ${f(x1)} ${f(y1)} A ${f(r)} ${f(r)} 0 ${large} 0 ${f(x2)} ${f(y2)} Z`;
 };
 
-/** SVG path for an annular (donut) segment between two angles. */
-export const ring = (start: number, end: number, rInner: number): string => {
-    const [ox1, oy1] = polar(end);
-    const [ox2, oy2] = polar(start);
+/** SVG path for an annular (donut) segment between two angles, out to `rOuter`. */
+export const ring = (start: number, end: number, rInner: number, rOuter = R): string => {
+    const [ox1, oy1] = polar(end, rOuter);
+    const [ox2, oy2] = polar(start, rOuter);
     const [ix1, iy1] = polar(start, rInner);
     const [ix2, iy2] = polar(end, rInner);
     const large = end - start <= 180 ? 0 : 1;
-    return `M ${f(ox1)} ${f(oy1)} A ${R} ${R} 0 ${large} 0 ${f(ox2)} ${f(oy2)} ` +
+    return `M ${f(ox1)} ${f(oy1)} A ${f(rOuter)} ${f(rOuter)} 0 ${large} 0 ${f(ox2)} ${f(oy2)} ` +
         `L ${f(ix1)} ${f(iy1)} A ${rInner} ${rInner} 0 ${large} 1 ${f(ix2)} ${f(iy2)} Z`;
 };
 
@@ -365,7 +365,7 @@ export const roundedRing = (start: number, end: number, rOut: number, rIn: numbe
     const rci = rIn + q;
     const fo = (Math.asin(Math.min(1, q / rco)) * 180) / Math.PI; // corner angular size
     const fi = (Math.asin(Math.min(1, q / rci)) * 180) / Math.PI;
-    if (q < 0.05 || span <= 2 * Math.max(fo, fi) + 0.2) return ring(start, end, rIn);
+    if (q < 0.05 || span <= 2 * Math.max(fo, fi) + 0.2) return ring(start, end, rIn, rOut);
     const to = Math.sqrt(rco * rco - q * q); // tangent radius on the edge lines
     const ti = Math.sqrt(rci * rci - q * q);
     const P = (a: number, r: number): string => { const [x, y] = polar(a, r); return f(x) + ' ' + f(y); };

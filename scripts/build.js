@@ -58,7 +58,8 @@ const generateDts = function (schema) {
     lines.push('export interface ' + n + 'Props' + ext + ' {');
     for (const key of Object.keys(schema.props)) {
         const t = TS_TYPES[schema.props[key].type];
-        lines.push('    ' + key + '?: State<' + t + '> | ' + t + ';');
+        // a function type in a union must be parenthesized (TS1385)
+        lines.push('    ' + key + '?: State<' + t + '> | ' + (t.startsWith('(') ? '(' + t + ')' : t) + ';');
     }
     for (const event of schema.events) {
         if (event !== 'onchange' || !schema.bind) {

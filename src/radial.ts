@@ -538,7 +538,7 @@ export const pie = (m: Model, ctx: RenderCtx): View => {
     const rHole = m.innerRadius * R;
     const gap = multi ? 0.8 : 0;
     const band = (R - rHole) / nRings;
-    const q = m.borderRadius != null ? m.borderRadius : 1.5;
+    const q = m.borderRadius != null ? m.borderRadius : 0;
 
     interface Slice { p: NormPoint; i: number; si: number; key: string; frac: number; start: number; end: number; percent: number; rOut: number; rIn: number; }
     const rings = m.series.map((ser, si) => {
@@ -620,9 +620,9 @@ export const pie = (m: Model, ctx: RenderCtx): View => {
                         onclick="${() => ctx.fire(sl.p, sl.si, sl.i)}" />`
                     : common(annulus(r.rOut, r.rIn));
             }
-            // ring segments: real ring paths with rounded corners — the
-            // radius comes from `borderradius` (default a subtle 1.5 units,
-            // by default; crank it up for the fully-round pill look).
+            // ring segments: real ring paths, square-cornered by default;
+            // `borderradius` rounds the corners (crank it up for the
+            // fully-round pill look).
             // A small angular gap separates the segments.
             if (disc) return common(wedge(sl.start, sl.end, r.rOut));
             const a0 = sl.start + 0.4;

@@ -372,7 +372,7 @@ state for a two-way live wire. Attribute strings are coerced to the declared typ
 | `animate` | boolean | `true` | CSS entrance/update animation (reduced-motion aware) |
 | `stackmode` | string | `"normal"` | stackedbar only: 'normal' \| 'percent' (100%-stacked; a line/area series on the same axis plots its raw values on the 0–100% scale, e.g. a % target; put other values on the right axis) |
 | `innerradius` | number | `0` | pie: donut hole as a fraction (0–0.9) or percent (10–90); ring thickness = radius × (1 − innerradius) |
-| `borderradius` | any | — | corner rounding: donut segment corners / heatmap cells; default = subtle per-type value |
+| `borderradius` | any | — | corner rounding: donut segment corners (square by default) / heatmap cells |
 | `ymin` | number | — | bar/stacked: force the y-axis lower bound (auto if unset) |
 | `ymax` | number | — | bar/stacked: force the y-axis upper bound (auto if unset) |
 | `ylog` | boolean | `false` | logarithmic y-axis (positive values only) |
