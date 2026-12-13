@@ -159,10 +159,11 @@ const generate = function (name) {
     // or npm pairs this v6 block with v5 and the peer range fails.
     const coreRange = (pkg.peerDependencies || {}).lemonadejs;
     const coreMajor = coreRange && (coreRange.match(/\d+/) || [])[0];
-    // A prerelease lives on its dist-tag (6.0.0-beta.1 → @beta): a bare
-    // name installs `latest`, which for blocks that shipped in v5 is still v5.
-    const pre = (pkg.version.match(/^\d+\.\d+\.\d+-([a-z]+)/) || [])[1];
-    const spec = pre ? pkg.name + '@' + pre : pkg.name;
+    // A block published to a dist-tag other than `latest` (publishConfig.tag:
+    // next) must be installed by it: a bare name installs `latest`, which for
+    // blocks that shipped in v5 is still v5.
+    const tag = (pkg.publishConfig || {}).tag;
+    const spec = tag && tag !== 'latest' ? pkg.name + '@' + tag : pkg.name;
     lines.push('```bash');
     lines.push('npm install ' + (coreMajor ? 'lemonadejs@' + coreMajor + ' ' : '') + spec);
     lines.push('```');

@@ -59,7 +59,9 @@ const generateDts = function (schema) {
     for (const key of Object.keys(schema.props)) {
         const t = TS_TYPES[schema.props[key].type];
         // a function type in a union must be parenthesized (TS1385)
-        lines.push('    ' + key + '?: State<' + t + '> | ' + (t.startsWith('(') ? '(' + t + ')' : t) + ';');
+        // a prop like aria-label is not a bare identifier: quote it
+        const prop = /^[A-Za-z_$][\w$]*$/.test(key) ? key : JSON.stringify(key);
+        lines.push('    ' + prop + '?: State<' + t + '> | ' + (t.startsWith('(') ? '(' + t + ')' : t) + ';');
     }
     for (const event of schema.events) {
         if (event !== 'onchange' || !schema.bind) {
